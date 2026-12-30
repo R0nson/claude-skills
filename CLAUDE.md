@@ -814,6 +814,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 
 - (Claude adds rules here)
 - For visual work, compare each model with real reference photos at close zoom before moving on; "good enough from the game camera" was corrected as not realistic enough.
+- When one model type is rebuilt for realism, inspect every other class (ships, light vehicles, scenery) at close zoom in the same pass; the ships were left blocky and the user had to point it out.
 - Before calling a platform API from page code, read its full type definitions and test against a stand-in that follows them; do not infer callback shapes from the summary.
 
 ## Additional Resources

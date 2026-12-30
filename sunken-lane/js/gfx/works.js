@@ -3,7 +3,7 @@
 import { Kit, prism, box, cyl, lathe, loft, ell, limb, move, rot, fix, scale, sack } from './kit.js';
 import { both, barrel, mgun } from './vehicles.js';
 import { parkPlane } from './planes.js';
-import { GUNS } from './ships.js';
+import { GUNS } from './shipyard.js';
 import { TAU, lerp, rng } from '../util.js';
 
 const WOOD = { c: '#7d6443', l: 'wood', k: .5, r: .9 }, DWOOD = { c: '#51402c', l: 'wood', k: .5, r: .95 }, CONC = { c: '#9a968a', l: 'concrete', k: .32, r: .95 }, CONC2 = { c: '#86837a', l: 'concrete', k: .4, r: .95 }, IRON = { c: '#7b8078', l: 'corr', k: .45, r: .6 }, RUST = { c: '#76553f', l: 'rust', k: .4, r: .85 }, BRICK = { c: '#8a5442', l: 'brick', k: .42, r: 1 }, STEEL = { c: '#4d5255', k: .5, r: .55 }, DARK = { c: '#14161a', r: .3, l: 'cloth', k: .1 }, GLASS = { c: '#22343c', l: 'cloth', k: .1, r: .1 }, CANV = { c: '#6f6a45', l: 'cloth', k: .6, r: .97 }, NET = { c: '#5a6138', l: 'cloth', k: .4, r: 1 }, EARTH = { c: '#6a5236', l: 'soil', k: .3, r: 1 }, GRAV = { c: '#8a8172', l: 'gravel', k: .35, r: 1 };

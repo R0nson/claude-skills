@@ -45,7 +45,7 @@ The page picks its connection by itself:
 | `test/lockstep.mjs` | Multiplayer over a simulated bad network |
 | `test/room.mjs` | The hosted connection against a stand-in |
 | `test/balance.mjs` | Win counts by side and nation |
-| `tools/soldiers`, `tools/surfaces` | Rebuild `assets/`. Not needed to play |
+| `tools/soldiers`, `tools/surfaces`, `tools/fire` | Rebuild `assets/`. Not needed to play |
 
 All sound is synthesised when the game starts.
 

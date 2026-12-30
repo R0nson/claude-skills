@@ -51,6 +51,7 @@ EXCLUDED_TOP_LEVEL = {
     "node_modules",
     ".github",
     ".claude",
+    "sunken-lane",  # a browser game, not a skill package
 }
 
 DOC_FILENAMES = {"CLAUDE.md", "README.md"}

@@ -32,7 +32,7 @@ export const Field = {
   // every model two nations can field, so nothing has to be built in the middle of a fight
   async prepare(nats, step, a, b) {
     const L = []; for (const n of new Set(nats)) { for (const id of ROSTER[n]) { const d = UNITS[id]; if (d.ship && !this.map.def.sea) continue; if (d.cls !== 'inf') L.push(modelKey(d)); } if (!this.map.def.ships) for (const k in BUILDS) if (!BUILDS[k].line && k !== 'fleet' && !(BUILDS[k].coast && !this.map.def.navy)) L.push(`w:${k}:${n}`); L.push('pl:' + n); if (this.map.def.sea) L.push('lc:0:' + n, 'lc:1:' + n, 'tr:' + n); }
-    this.troops.ensure(new Set(nats)); let t = performance.now(); for (let i = 0; i < L.length; i++) { if (performance.now() - t > 60) { await step('Assembling vehicles', a + (b - a) * i / L.length); t = performance.now(); } this.model(L[i]); }
+    await step('Mustering the infantry', a); await this.troops.ensure(new Set(nats)); let t = performance.now(); for (let i = 0; i < L.length; i++) { if (performance.now() - t > 60) { await step('Assembling vehicles', a + (b - a) * i / L.length); t = performance.now(); } this.model(L[i]); }
   },
   paint(o = {}) { const b = this.vmat, m = std({ vertexColors: true }), U = {}; for (const k in b.userData.u) { const v = b.userData.u[k].value; U[k] = { value: v?.clone ? v.clone() : v }; } U.uCamo.value = o.camo || 0; if (o.dust !== undefined) U.uDust.value = o.dust; m.onBeforeCompile = s => { b.onBeforeCompile(s); Object.assign(s.uniforms, U); }; m.customProgramCacheKey = b.customProgramCacheKey; m.userData = { u: U }; return m; },
   mesh(key, nat, o = {}) {

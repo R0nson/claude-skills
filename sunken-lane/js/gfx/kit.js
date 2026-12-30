@@ -23,7 +23,7 @@ export const scale = (o, x, y, z) => { for (let i = 0; i < o.length; i += 3) { o
 export const rot = (o, x, y, z) => xf(o, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, 'YXZ')));
 const flipT = o => { for (let i = 0; i < o.length; i += 9) for (let k = 0; k < 3; k++) { const t = o[i + 3 + k]; o[i + 3 + k] = o[i + 6 + k]; o[i + 6 + k] = t; } return o; };
 export const mirror = o => flipT(scale3(o)); const scale3 = o => { const r = o.slice(); for (let i = 0; i < r.length; i += 3) r[i] = -r[i]; return r; };
-function fix(o) { let v = 0; for (let i = 0; i < o.length; i += 9) { const [ax, ay, az, bx, by, bz, cx, cy, cz] = o.slice(i, i + 9); v += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx); } return v < 0 ? flipT(o) : o; } // make winding face outward
+export function fix(o) { let v = 0; for (let i = 0; i < o.length; i += 9) { const [ax, ay, az, bx, by, bz, cx, cy, cz] = o.slice(i, i + 9); v += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx); } return v < 0 ? flipT(o) : o; } // make winding face outward
 
 const cA = new THREE.Color();
 export class Kit {
@@ -37,6 +37,9 @@ export class Kit {
       const ax = F[i * 3], ay = F[i * 3 + 1], az = F[i * 3 + 2], al = Math.hypot(ax, ay, az); if (al < 1e-10) { /* sliver */ } let x = 0, y = 0, z = 0; for (const j of map.get(key[i])) { const bx = F[j * 3], by = F[j * 3 + 1], bz = F[j * 3 + 2], bl = Math.hypot(bx, by, bz); if (bl > 1e-10 && (j === i || (ax * bx + ay * by + az * bz) / (al * bl || 1) > cos)) { x += bx; y += by; z += bz; } } const h = Math.hypot(x, y, z) || 1;
       this.P.push(tris[i * 3], tris[i * 3 + 1], tris[i * 3 + 2]); this.N.push(x / h, y / h, z / h); this.C.push(cA.r, cA.g, cA.b); this.S.push(L, k, m, r); this.K.push(f); const pv = typeof p === 'function' ? p(tris[i * 3], tris[i * 3 + 1], tris[i * 3 + 2]) : p; this.V.push(...(pv || [0, 0, 0]));
     } return this;
+  }
+  merge(o, x = 0, y = 0, z = 0, a = 0) { // fold another kit in, turned by `a` and moved
+    const c = Math.cos(a), s = Math.sin(a), T = (A, out, t) => { for (let i = 0; i < A.length; i += 3) out.push(A[i] * c + A[i + 2] * s + (t ? x : 0), A[i + 1] + (t ? y : 0), -A[i] * s + A[i + 2] * c + (t ? z : 0)); }; T(o.P, this.P, 1); T(o.N, this.N, 0); for (const k of ['C', 'S', 'K', 'V']) for (const v of o[k]) this[k].push(v); return this;
   }
   build(anim = true) {
     const n = this.P.length / 3, map = new Map(), idx = new Array(n), keep = []; const { P, N, C, S, K, V } = this;
@@ -59,14 +62,16 @@ const KVN = `#ifdef KIT_GEAR
 #endif
  vNM=nm3;`;
 export function kitMat({ gear = false, uniforms = {}, camo = 0, extra = '', side, defines = '', vpos = '', vpars = '', light = '', vnor = KVN, color2 = '' } = {}) {
-  const U = { uRoll: { value: new THREE.Vector2() }, uBurn: { value: 0 }, uDust: { value: gear ? .55 : 0 }, uCamo: { value: camo }, uHeat: { value: 0 }, ...uniforms };
+  const U = { uRoll: { value: new THREE.Vector2() }, uBurn: { value: 0 }, uDust: { value: gear ? .55 : 0 }, uCamo: { value: camo }, uHeat: { value: 0 }, uRise: { value: 1e5 }, ...uniforms };
   const m = std({ vertexColors: true, side: side ?? THREE.FrontSide }); m.userData.u = U;
   patch(m, {
     uniforms: U, defines: (gear ? '#define KIT_GEAR\n' : '') + defines, vpars: KV + vpars, vnor, vpos: (gear ? 'transformed=kp;' : '') + vpos,
-    fpars: `varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK; uniform float uBurn,uDust,uCamo,uHeat; vec4 kS; vec3 kN;
-`, color: `{ vec2 uv;vec3 t,b; vec3 on=normalize(vON); axisUV(vOP,on,uv,t,b); float L=floor(vS.x+.5); kS=texture(tSurf,vec3(uv*vS.y,L)); vec3 nm=texture(tSurfN,vec3(uv*vS.y,L)).xyz; vec2 d=(nm.xy*2.-1.)*uNrm; kN=normalize(on+t*d.x+b*d.y);
+    fpars: `varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK; uniform float uBurn,uDust,uCamo,uHeat,uRise; vec4 kS; vec3 kN;
+`, color: `if(vOP.y>uRise) discard; { vec2 uv;vec3 t,b; vec3 on=normalize(vON); axisUV(vOP,on,uv,t,b); float L=floor(vS.x+.5); kS=texture(tSurf,vec3(uv*vS.y,L)); vec3 nm=texture(tSurfN,vec3(uv*vS.y,L)).xyz; vec2 d=(nm.xy*2.-1.)*uNrm; kN=normalize(on+t*d.x+b*d.y);
  vec3 c=diffuseColor.rgb; vec4 wn=texture2D(tNoise,vOP.xz*.11+vOP.y*.07); vec4 wf=texture2D(tNoise,uv*.63+.37);
- if(uCamo>.5&&L==7.&&vKK<.5){ vec3 q=vOP+wn.rgb*.7; float c1=smoothstep(.49,.55,texture2D(tNoise,q.zx*.105+q.y*.09).r),c2=smoothstep(.55,.6,texture2D(tNoise,q.xz*.09+q.y*.13+.45).g); c=mix(c,vec3(.105,.115,.048),c1*.85*step(1.,uCamo)); c=mix(c,vec3(.15,.062,.032),c2*.8); }
+ if(uCamo>.5&&L==7.&&vKK<.5){ vec3 q=vOP+wn.rgb*.7; float sc=uCamo>2.5?.72:1.; float n1=texture2D(tNoise,(q.zx*.105+q.y*.09)*sc).r,n2=texture2D(tNoise,(q.xz*.09+q.y*.13)*sc+.45).g;
+  vec3 g1=uCamo<1.5?vec3(.105,.115,.048):uCamo<2.5?vec3(.115,.135,.06):uCamo<3.5?vec3(.075,.10,.045):vec3(.075,.095,.045),g2=uCamo<2.5?vec3(.15,.062,.032):uCamo<3.5?vec3(.15,.085,.04):vec3(.19,.12,.055);
+  c=mix(c,g1,smoothstep(.49,.55,n1)*.85); c=mix(c,g2,smoothstep(.55,.6,n2)*.8); if(uCamo>2.5&&uCamo<3.5) c=mix(c,vec3(.34,.25,.065),smoothstep(.014,.006,abs(n2-.46))*.8); if(uCamo>3.5) c=mix(c,vec3(.028,.03,.022),max(smoothstep(.013,.005,abs(n1-.52)),smoothstep(.013,.005,abs(n2-.575)))*.8); }
  vec3 pc=c*(kS.r*2.); pc*=mix(vec3(1.06,1.,.9),vec3(.93,1.,1.06),kS.a); pc*=.78+wn.g*.44;
  if(L==7.){ float chip=smoothstep(.63,.75,wf.g+wn.b*.16)*step(vKK,1.5); pc=mix(pc,vec3(.10,.062,.038),chip*.6); float streak=smoothstep(.5,.85,texture2D(tNoise,vec2(uv.x*.9,uv.y*.09)).g)*(1.-abs(on.y)); pc=mix(pc,pc*vec3(.62,.52,.42),streak*.55); }
  float low=smoothstep(1.55,.25,vOP.y+wn.r*.7-.3)*uDust; float topd=smoothstep(.6,1.,on.y)*uDust*.35; pc=mix(pc,vec3(.235,.185,.12)*(.7+wf.r*.6),clamp(low*.85+topd*wf.g,0.,.9));

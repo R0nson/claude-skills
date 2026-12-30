@@ -1,33 +1,36 @@
 // Ground: chunked height mesh, baked field colours, and a live "state" texture that remembers craters, tracks and trampled crops.
 import * as THREE from 'three';
-import { SIZE, HALF, HS, HV, HC, parcel, baseH, riverDist, riverW, FIELD } from '../map.js';
+import { SIZE, HALF, HS, HV, HC, parcel, baseH, shore, DEF } from '../map.js';
+import { T as TH } from './theme.js';
 import { Noise, clamp, lerp, smoothstep, hash2 } from '../util.js';
 import { G, patch, std, COMMON } from './shared.js';
 
 const N = new Noise(303), N2 = new Noise(77);
-const COL = { grass: [.078, .108, .030], dry: [.150, .142, .052], wheat: [.310, .220, .078], soil: [.118, .078, .047], stubble: [.235, .182, .080], clover: [.074, .108, .034], mud: [.085, .062, .042], road: [.205, .172, .125], yard: [.170, .145, .100] };
 const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 function fieldAt(x, z, inner, map) { // colour + [road, tilled, wheat, grass]
-  const p = parcel(x, z), n = N.fbm(x / 34, z / 34, 4), n2 = N2.fbm(x / 9, z / 9, 3), v = p.tint - .5; let c, road = 0, till = 0, wheat = 0, gr = 1;
-  const lawn = mix(COL.grass, COL.dry, clamp(.28 + n * .75 + v * .5 + n2 * .25)); const e = smoothstep(.8, 2.6, p.edge); const vil = inner ? smoothstep(6, -5, Math.max(Math.abs(x) - 44, Math.abs(z) - 72) + n * 14 + n2 * 4) : 0;
+  const COL = TH, p = parcel(x, z), n = N.fbm(x / 34, z / 34, 4), n2 = N2.fbm(x / 9, z / 9, 3), v = p.tint - .5; let c, road = 0, till = 0, wheat = 0, gr = 1;
+  const lawn = mix(COL.grass, COL.dry, clamp(TH.dryK + n * .75 + v * .5 + n2 * .25)); const e = smoothstep(.8, 2.6, p.edge); const V = DEF.village, vil = inner && V ? smoothstep(6, -5, Math.max(Math.abs(x) - V[0], Math.abs(z) - V[1]) + n * 14 + n2 * 4) : 0;
   if (p.type === 0) { c = mix(COL.wheat, COL.dry, clamp(.18 + n * .5)); wheat = e; gr = 1 - e; } else if (p.type === 2) { c = mix(COL.soil, COL.mud, clamp(.4 + n)); till = e; gr = 1 - e; } else if (p.type === 3) { c = mix(COL.stubble, COL.dry, clamp(.2 + n * .7)); till = e * .35; gr = 1 - e * .75; } else if (p.type === 5) c = mix(COL.clover, COL.grass, clamp(.3 + n)); else c = lawn;
   c = mix(mix(lawn, c, e), lawn, vil); wheat *= 1 - vil; till *= 1 - vil; gr = lerp(gr, 1, vil); const q = .84 + n2 * .24 + v * .22; c = c.map(k => k * q);
   if (inner) { const rd = map.roadD(x, z); road = smoothstep(.7, -.7, rd + n2 * 1.1); const verge = smoothstep(3.4, .4, rd + n2); c = mix(c, COL.road, road); gr *= 1 - road; wheat *= 1 - smoothstep(4, 1, rd); c = mix(c, mix(COL.road, COL.grass, .5), verge * (1 - road) * .5); }
-  const dr = riverDist(x, z), w = riverW(x), bank = smoothstep(w + 6, w + 1.5, dr + n2 * 1.6); c = mix(c, COL.mud, bank); gr *= 1 - smoothstep(w + 3.2, w + 1.6, dr + n2); wheat *= 1 - smoothstep(w + 14, w + 8, dr); return [c, road, till, wheat, gr, p.ang, bank];
+  const sh = shore(x, z), sea = DEF.sea, w = TH.beach, bank = sea ? smoothstep(w + 5, w - 4, sh + n2 * 3 + n * 6) : DEF.river ? smoothstep(6, 1.5, sh + n2 * 1.6) : 0;
+  if (sea) { const t = .86 + n2 * .22 + n * .3, bed = smoothstep(-1, -9, sh); c = mix(c, mix(TH.sand.map(k => k * t), TH.bed, bed), bank); gr *= 1 - smoothstep(w + 6, w, sh + n2 * 3 + n * 6); wheat *= 1 - smoothstep(w + 16, w + 8, sh); till *= 1 - smoothstep(w + 14, w + 6, sh); road *= 1 - bank * .75; }
+  else if (DEF.river) { c = mix(c, COL.mud, bank); gr *= 1 - smoothstep(3.2, 1.6, sh + n2); wheat *= 1 - smoothstep(14, 8, sh); }
+  return [c, road, till, wheat, gr, p.ang, bank];
 }
 export async function makeTerrain(scene, renderer, map, q, progress) {
   const T = q.map, D = new Uint8Array(T * T * 4), M = new Uint8Array(T * T * 4), S8 = v => Math.round(Math.sqrt(clamp(v)) * 255); // gamma-2 storage keeps dark greens smooth
   for (let j = 0; j < T; j++) { for (let i = 0; i < T; i++) { const x = (i + .5) / T * SIZE - HALF, z = (j + .5) / T * SIZE - HALF, [c, r, t, w, g, a] = fieldAt(x, z, 1, map), o = (j * T + i) * 4; D[o] = S8(c[0]); D[o + 1] = S8(c[1]); D[o + 2] = S8(c[2]); D[o + 3] = a / Math.PI * 255; M[o] = r * 255; M[o + 1] = t * 255; M[o + 2] = w * 255; M[o + 3] = g * 255; } if (j % 64 === 0) await progress?.(j / T); }
-  for (const b of map.buildings) { const c = Math.cos(b.rot), s = Math.sin(b.rot), R = Math.hypot(b.w, b.d) / 2 + 5; for (let z = b.z - R; z < b.z + R; z += SIZE / T) for (let x = b.x - R; x < b.x + R; x += SIZE / T) { const dx = x - b.x, dz = z - b.z, d = Math.max(Math.abs(dx * c - dz * s) - b.w / 2, Math.abs(dx * s + dz * c) - b.d / 2) + N.at(x / 3, z / 3) * 1.4, k = smoothstep(4, .6, d), o = ((((z + HALF) / SIZE * T) | 0) * T + (((x + HALF) / SIZE * T) | 0)) * 4; if (k > 0) { for (let i = 0; i < 3; i++) D[o + i] = lerp(D[o + i], S8(COL.yard[i]), k * .8); M[o + 3] *= 1 - k; M[o + 2] *= 1 - k; M[o + 1] *= 1 - k; } } }
+  for (const b of map.buildings) { if (b.st) continue; const c = Math.cos(b.rot), s = Math.sin(b.rot), R = Math.hypot(b.w, b.d) / 2 + 5; for (let z = b.z - R; z < b.z + R; z += SIZE / T) for (let x = b.x - R; x < b.x + R; x += SIZE / T) { const dx = x - b.x, dz = z - b.z, d = Math.max(Math.abs(dx * c - dz * s) - b.w / 2, Math.abs(dx * s + dz * c) - b.d / 2) + N.at(x / 3, z / 3) * 1.4, k = smoothstep(4, .6, d), o = ((((z + HALF) / SIZE * T) | 0) * T + (((x + HALF) / SIZE * T) | 0)) * 4; if (k > 0) { for (let i = 0; i < 3; i++) D[o + i] = lerp(D[o + i], S8(TH.yard[i]), k * .8); M[o + 3] *= 1 - k; M[o + 2] *= 1 - k; M[o + 1] *= 1 - k; } } }
   const tex = (d, n, mip = true) => { const t = new THREE.DataTexture(d, n, n); t.magFilter = THREE.LinearFilter; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mip; t.anisotropy = 8; t.needsUpdate = true; return t; };
   G.tAlb.value = tex(D, T); G.tMask.value = tex(M, T);
-  const OS = 2560, ON = 384, O = new Uint8Array(ON * ON * 4); for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) { const x = ((i + .5) / ON - .5) * OS, z = ((j + .5) / ON - .5) * OS, [c, , , , , a] = fieldAt(x, z, 0), o = (j * ON + i) * 4, wd = smoothstep(.1, .25, N.fbm(x / 160, z / 160, 3)) * .7; const h = parcel(x, z).edge < 4 ? .55 : 1; for (let k = 0; k < 3; k++) O[o + k] = S8(lerp(c[k], [.035, .05, .018][k], wd) * h); O[o + 3] = a / Math.PI * 255; }
+  const OS = 2560, ON = 384, O = new Uint8Array(ON * ON * 4); for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) { const x = ((i + .5) / ON - .5) * OS, z = ((j + .5) / ON - .5) * OS, [c, , , , , a] = fieldAt(x, z, 0), o = (j * ON + i) * 4, wd = smoothstep(.1, .25, N.fbm(x / 160, z / 160, 3)) * .7; const h = parcel(x, z).edge < 4 ? .55 : 1, sh = shore(x, z); for (let k = 0; k < 3; k++) O[o + k] = S8(lerp(c[k], TH.wood[k], wd * (sh > 14 ? TH.farK > .5 ? 1 : .35 : 0)) * h); O[o + 3] = a / Math.PI * 255; }
   const tOut = tex(O, ON);
   const F = new Uint16Array(HV * HV), hf = THREE.DataUtils.toHalfFloat, tH = new THREE.DataTexture(F, HV, HV, THREE.RedFormat, THREE.HalfFloatType); tH.magFilter = tH.minFilter = THREE.LinearFilter; G.tHeight.value = tH; const H = map.H; for (let i = 0; i < H.length; i++) F[i] = hf(H[i]); tH.needsUpdate = true;
 
   const mk = outer => patch(std({ roughness: .95 }), {
-    uniforms: { tOut: { value: tOut } }, defines: outer ? '#define OUTER\n' : '',
-    fpars: `uniform sampler2D tAlb,tMask,tState,tOut; vec3 gN; float gR; 
+    uniforms: { tOut: { value: tOut }, uBed: { value: new THREE.Vector3(...TH.bed) }, uRock: { value: new THREE.Vector3(...TH.rock) }, uCliff: { value: TH.seaMap ? 1 : 0 } }, defines: outer ? '#define OUTER\n' : '',
+    fpars: `uniform sampler2D tAlb,tMask,tState,tOut; uniform vec3 uBed,uRock; uniform float uCliff; vec3 gN; float gR; 
  vec4 sq(sampler2D t,vec2 u){vec4 c=texture2D(t,u);c.rgb*=c.rgb;return c;}`,
     color: `{ vec2 p=vWP.xz; float dist=length(vWP-uCam); float nearK=smoothstep(260.,40.,dist);
 #ifdef OUTER
@@ -38,18 +41,19 @@ export async function makeTerrain(scene, renderer, map, q, progress) {
  vec4 nz=texture2D(tNoise,p/37.),nl=texture2D(tNoise,p/210.+.3); vec2 q=mat2(.8,.6,-.6,.8)*p;
  vec4 g1=texture(tSurf,vec3(p/3.1,0.)),g2=texture(tSurf,vec3(q/11.7,0.)); vec4 s1=texture(tSurf,vec3(p/3.6,1.)),s2=texture(tSurf,vec3(q/9.3,1.)); vec4 r1=texture(tSurf,vec3(p/2.7,2.));
  float an=al.a*3.14159265; vec2 fd=vec2(cos(an),sin(an)); float ph=dot(p,fd)*5.2+nz.r*1.6,fur=sin(ph); float wet=smoothstep(1.35,.1,vWP.y+nz.g*.5-.25);
- float till=mk.g*(1.-mk.r), scorch=st.r, churn=clamp(st.g*1.15+st.b*0.,0.,1.); float bare=clamp(till+churn+scorch*.8,0.,1.); bare=smoothstep(.25,.75,bare+(s1.g-g1.g)*.35);
+ float till=mk.g*(1.-mk.r), scorch=st.r, churn=clamp(st.g*1.15+st.b*0.,0.,1.); float bare=clamp(till+churn+scorch*.8,0.,1.); float sand=clamp(1.-mk.a-mk.r-mk.g-mk.b*1.4,0.,1.); bare=smoothstep(.25,.75,max(bare,sand)+(s1.g-g1.g)*.35);
  vec3 grass=al.rgb*mix(1.,(.45+g1.r*.65+g2.r*.45),uNoise)*mix(vec3(1.),mix(vec3(1.12,1.,.72),vec3(.86,1.,.95),nl.g),uNoise);
- vec3 soilC=mix(al.rgb,vec3(.100,.070,.045),max(churn,scorch)*.85); vec3 soil=soilC*mix(1.,.35+s1.r*.8+s2.r*.5,uNoise);
+ vec3 soilC=mix(al.rgb,vec3(.100,.070,.045),max(churn,scorch)*.85); vec3 soil=soilC*mix(1.,mix(.35+s1.r*.8+s2.r*.5,.72+s1.r*.36+s2.r*.24,sand),uNoise);
  soil*=1.-(.34*(1.-(fur*.5+.5))*mk.g*(1.-churn)*uNoise*nearK); vec3 c=mix(grass,soil,bare);
  vec3 rc=al.rgb*mix(1.,.4+r1.r*.85+s2.r*.35,uNoise); 
 #ifndef OUTER
  float rut=smoothstep(.55,.72,nz.r+.12*nl.g); rc*=1.-.25*rut*uNoise; 
 #endif
  c=mix(c,rc,mk.r); float stalk=mk.b*(1.-bare)*uNoise; c=mix(c,c*(.42+.75*smoothstep(.2,.8,texture(tSurf,vec3(q/1.7,0.)).r)),stalk*nearK); float trod=st.b*mk.b; c=mix(c,c*.72+vec3(.03,.02,.006),trod); 
- c=mix(c,vec3(.020,.017,.014)*(.6+s1.r),scorch*smoothstep(.15,.7,scorch+s1.g*.35-.1)*.92); c*=mix(1.,.5,wet); if(vWP.y<0.) c=mix(c,vec3(.045,.05,.03),smoothstep(0.,-2.,vWP.y));
+ c=mix(c,vec3(.020,.017,.014)*(.6+s1.r),scorch*smoothstep(.15,.7,scorch+s1.g*.35-.1)*.92); c*=mix(1.,.5,wet); if(vWP.y<0.) c=mix(c,uBed*(.8+.4*nz.g),smoothstep(0.,-2.,vWP.y));
+ float cl=uCliff*smoothstep(.80,.62,inverseTransformDirection(normalize(vNormal),viewMatrix).y+(nz.g-.5)*.16)*smoothstep(-.5,1.5,vWP.y); vec4 k1=texture(tSurf,vec3(vec2(q.x+q.y,vWP.y*1.6)/7.3,8.)); c=mix(c,uRock*(.35+k1.r*1.5)*mix(vec3(1.05,1.,.92),vec3(.92,1.,1.04),nl.r),cl);
  diffuseColor.rgb=c;
- vec2 nd=(texture(tSurfN,vec3(p/3.1,0.)).rg*2.-1.)*(1.-bare)*.65+(texture(tSurfN,vec3(p/3.6,1.)).rg*2.-1.)*bare*1.15; nd=mix(nd,(texture(tSurfN,vec3(p/2.7,2.)).rg*2.-1.)*.8,mk.r); nd+=(texture(tSurfN,vec3(q/9.3,1.)).rg*2.-1.)*.5; nd-=fd*cos(ph)*.45*mk.g*(1.-churn)*(1.-mk.r);
+ vec2 nd=(texture(tSurfN,vec3(p/3.1,0.)).rg*2.-1.)*(1.-bare)*.65+(texture(tSurfN,vec3(p/3.6,1.)).rg*2.-1.)*bare*1.15; nd=mix(nd,(texture(tSurfN,vec3(p/2.7,2.)).rg*2.-1.)*.8,mk.r); nd+=(texture(tSurfN,vec3(q/9.3,1.)).rg*2.-1.)*.5; nd*=1.-.45*sand*(1.-churn); nd+=(texture(tSurfN,vec3(vec2(q.x+q.y,vWP.y*1.6)/7.3,8.)).rg*2.-1.)*cl; nd-=fd*cos(ph)*.45*mk.g*(1.-churn)*(1.-mk.r);
 #ifndef OUTER
  float e=.35/640.; vec2 cg=vec2(texture2D(tState,uv+vec2(e,0.)).g-texture2D(tState,uv-vec2(e,0.)).g,texture2D(tState,uv+vec2(0.,e)).g-texture2D(tState,uv-vec2(0.,e)).g); nd+=cg*1.4;
 #endif

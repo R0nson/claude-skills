@@ -1,15 +1,16 @@
 // Runs AI-vs-AI battles without graphics. Fails if the simulation breaks its own rules.
+//   node test/headless.mjs [maps] [seeds] [nations "us-de,ru-jp"] [verbose]
 import { Sim, DT } from '../js/sim.js';
-import { HALF } from '../js/map.js';
-const seeds = (process.argv[2] || '7,8,9,10').split(',').map(Number), limit = 60 * 30, wins = [0, 0, 0]; let bad = 0;
-for (const seed of seeds) {
-  const s = new Sim({ seed, control: ['ai', 'ai'], spectate: true }), ev = {}; let worst = 0, stuck = 0; const t0 = performance.now();
-  while (!s.over && s.t < limit) {
+import { HALF, MAPS } from '../js/map.js';
+import { NATIONS } from '../js/data.js';
+const [, , mA, sA, nA, verbose] = process.argv, maps = mA && mA !== 'all' ? mA.split(',') : MAPS.map(m => m.id), seeds = (sA || '1').split(',').map(Number), K = Object.keys(NATIONS), pairs = nA && nA !== '-' ? nA.split(',').map(p => p.split('-')) : null;
+let bad = 0; for (const map of maps) for (const seed of seeds) for (const nats of pairs || [[K[seed % 7], K[(seed * 3 + 2) % 7]]]) {
+  const s = new Sim({ seed, map, nats, control: ['ai', 'ai'], spectate: true }), ev = {}; let worst = 0, stuck = 0; const t0 = performance.now();
+  while (!s.over && s.t < 60 * (+process.env.MAXMIN || 30)) {
     const a = performance.now(); s.step(); worst = Math.max(worst, performance.now() - a); for (const e of s.events) ev[e.t] = (ev[e.t] || 0) + 1; s.events.length = 0;
     for (const u of s.units) { if (![u.x, u.z, u.hd].every(Number.isFinite) || Math.abs(u.x) > HALF || Math.abs(u.z) > HALF) { bad++; console.log('BAD POSITION', u.type, u.x, u.z); u.alive = false; } if (u.alive && u.stuck > 3) stuck++; }
   }
-  wins[s.over ? s.over.win : 2]++;
-  console.log(`seed ${seed}: ${s.over ? ['Allied', 'Axis'][s.over.win] + ' win' : 'no result'} at ${(s.t / 60).toFixed(1)} min | resolve ${s.side.map(x => x.resolve.toFixed(0))} | men lost ${s.side.map(x => x.men)} | vehicles lost ${s.side.map(x => x.veh)} | ${((performance.now() - t0) / (s.t / DT)).toFixed(2)} ms/step, worst ${worst.toFixed(0)} ms | stuck ticks ${stuck}`);
-  if (process.argv[3]) console.log(ev);
+  console.log(`${map.padEnd(8)} seed ${seed} ${nats.join('-')}: ${s.over ? ['south', 'north'][s.over.win] + ' (' + nats[s.over.win] + ')' : 'NO RESULT'} at ${(s.t / 60).toFixed(1)} min | resolve ${s.side.map(x => x.resolve.toFixed(0))} | own ${s.obj.map(o => o.own < 0 ? '-' : o.own).join('')} | men ${s.side.map(x => x.men)} | veh ${s.side.map(x => x.veh)} | ships ${s.side.map(x => x.ships)} | built ${[0, 1].map(t => s.units.filter(u => u.d.bld && u.team === t && u.prog >= 1).length)} lost ${s.side.map(x => x.blds || 0)} | tech ${s.side.map(x => Object.keys(x.tech).join('+')).join(' / ')} | sunk ${ev.sunk || 0}, landed ${ev.ashore || 0}, torp ${ev.torp || 0}/${ev.torphit || 0} | ${((performance.now() - t0) / (s.t / DT)).toFixed(2)} ms/step, worst ${worst.toFixed(0)} | stuck ${stuck}`);
+  if (verbose) console.log(JSON.stringify(ev));
 }
-console.log(`Allied ${wins[0]}, Axis ${wins[1]}, undecided ${wins[2]}`); if (bad) process.exit(1);
+if (bad) process.exit(1);

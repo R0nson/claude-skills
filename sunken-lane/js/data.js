@@ -65,7 +65,7 @@ const BASE = {
 
 // look: cloth, trousers, helmet, gear, helmet shape. paint: vehicle colours, camouflage pattern, hull marking. ship: hull colour and layout.
 export const NATIONS = {
-  us: { n: 'United States', adj: 'American', perk: 'Supply lines: 6% more supply.', mod: { inc: 1.06 },
+  us: { n: 'United States', adj: 'American', perk: 'Supply lines: 10% more supply.', mod: { inc: 1.1 },
     look: { cloth: '#6d6640', legs: '#6f6a48', helmet: '#4a4a2c', gear: '#8a7d56', shape: 'm1' }, paint: { base: '#50522f', alt: '#474a2b', camo: 0, mark: 'star' },
     units: {
       eng: { n: 'Engineer squad' },
@@ -81,7 +81,7 @@ export const NATIONS = {
       scout: { n: 'GAZ-67', model: 'gaz' }, apc: { n: 'Universal Carrier', model: 'carrier', cost: 100, hp: 56, len: 4.2, r: 2.2, spd: 10.8, d: 'Lend-lease carrier. Squads nearby replace losses.' }, gun: { n: '57 mm ZiS-2 gun', gun: 'zis', men: ['at57z', B, B, B], cost: 150 },
       tank: { n: 'T-34 (1943)', model: 't34', cost: 245, hp: 146, arm: [84, 58, 46], w: ['t76r', 'coax'], turret: .6, spd: 9.4, d: 'Fast, sloped armour all round, quick to replace.' }, td: { n: 'SU-76M', model: 'su76', cost: 175, cap: 3, hp: 92, arm: [38, 16, 12], w: ['t76r'], arc: .28, spd: 8.8, len: 5, d: 'Cheap open-topped gun carriage. Never let it be seen first.' }, heavy: { n: 'KV-85', model: 'kv85', cost: 390, hp: 210, arm: [108, 74, 66], w: ['t85', 'coax'], turret: .45, spd: 6.6, d: 'Solid armour on every side and an 85 mm gun.' },
       boat: { n: 'D-3 torpedo boat', model: 's_ua_tb', len: 19 }, dd: { n: 'Leader Kharkiv', model: 's_ua_dd', cost: 350, spd: 12, w: ['n127', 'torp', 'oer'], d: 'Fast destroyer leader built in Mykolaiv. Escorts and shells beaches.' }, ca: { n: 'Cruiser Chervona Ukraina', model: 's_ua_ca', cost: 560, hp: 790, arm: [75, 70, 45], w: ['n152', 'torp', 'oer'], d: 'Black Sea cruiser with guns along both sides, and torpedoes.' } } },
-  ru: { n: 'Russia', adj: 'Russian', perk: 'Reserves: infantry costs 8% less.', mod: { inf: .92 },
+  ru: { n: 'Russia', adj: 'Russian', perk: 'Reserves: infantry costs 14% less.', mod: { inf: .86 },
     look: { cloth: '#85764f', legs: '#77693f', helmet: '#4a5030', gear: '#5e4630', shape: 'ssh40' }, paint: { base: '#434a2a', alt: '#3b4225', camo: 0, mark: 'red' },
     units: {
       eng: { n: 'Sapper squad' },
@@ -97,7 +97,7 @@ export const NATIONS = {
       scout: { n: 'Fiat 508 CM', model: 'fiat', cost: 60 }, apc: { n: 'S.37 armoured carrier', model: 's37', w: ['pintle'], spd: 10.8, len: 5 }, gun: { n: '47 mm gun', gun: 'g47', men: ['at47', B, B, B], cost: 110, spd: 3.2, d: 'Small, cheap and easy to move. Needs side shots on heavy armour.' },
       tank: { n: 'M15/42', model: 'm15', cost: 200, cap: 3, hp: 122, arm: [62, 36, 30], w: ['t47', 'coax'], turret: .8, spd: 8.4, len: 5.2, d: 'Light but cheap. Win with numbers and flanks.' }, td: { n: 'Semovente 75/18', model: 'semo', cost: 185, cap: 3, hp: 118, arm: [76, 34, 26], w: ['t75h'], low: 1, arc: .3, len: 5.1, d: 'Very low assault gun. Good against tanks and houses alike.' }, heavy: { n: 'P 26/40', model: 'p40', cost: 330, cap: 5, hp: 168, arm: [92, 56, 48], w: ['t75l', 'coax'], turret: .6, spd: 7.6, len: 5.8, r: 3, d: 'Italy’s strongest tank. Costs less than other heavies.' },
       boat: { n: 'MAS boat', model: 's_it_tb', cost: 135, hp: 64, spd: 18.5, len: 17 }, dd: { n: 'Soldati-class destroyer', model: 's_it_dd', cost: 325, spd: 11.8 }, ca: { n: 'Zara-class cruiser', model: 's_it_ca', cost: 640, hp: 930, arm: [105, 95, 65] } } },
-  de: { n: 'Germany', adj: 'German', perk: 'Gunnery: tank and anti-tank guns are 5% more accurate.', mod: { acc: 1.05 },
+  de: { n: 'Germany', adj: 'German', perk: 'Gunnery: tank and anti-tank guns are 10% more accurate.', mod: { acc: 1.1 },
     look: { cloth: '#5a6150', legs: '#5c5f54', helmet: '#474b41', gear: '#2f2c27', shape: 'stahl' }, paint: { base: '#8f7c4b', alt: '#86744a', camo: 1, mark: 'cross' },
     units: {
       eng: { n: 'Pioneer squad' },
@@ -105,7 +105,7 @@ export const NATIONS = {
       scout: { n: 'Kübelwagen', model: 'kubel' }, apc: { n: 'Sd.Kfz. 251', model: 'hanomag' }, gun: { n: '75 mm Pak 40', gun: 'pak', men: ['at75', B, B, B], cost: 155, spd: 2.3 },
       tank: { n: 'Panzer IV H', model: 'pz4', cost: 270, hp: 142, arm: [82, 36, 26], w: ['t75l', 'coax'], turret: .6, spd: 8.2, d: 'Better gun, thinner sides.' }, td: { n: 'StuG III G', model: 'stug', cost: 225, hp: 130, arm: [92, 34, 26], w: ['t75l'], low: 1, spd: 8, d: 'Low and well armoured, but has no turret.' }, heavy: { n: 'Tiger I', model: 'tiger', cost: 460, hp: 225, arm: [118, 82, 80], w: ['t88', 'coax'], turret: .32, spd: 6.4, turn: .55, r: 3.4, len: 6.8, d: 'Outranges everything. Slow to turn its turret.' },
       boat: { n: 'S-boat', model: 's_de_tb', cost: 160, hp: 84, len: 22 }, dd: { n: 'Type 1936A destroyer', model: 's_de_dd', cost: 345, hp: 415 }, ca: { n: 'Leipzig-class cruiser', model: 's_de_ca', cost: 610, hp: 850, w: ['n152', 'torp', 'bofors'] } } },
-  jp: { n: 'Japan', adj: 'Japanese', perk: 'Resolve: infantry is suppressed 22% less.', mod: { sup: .78 },
+  jp: { n: 'Japan', adj: 'Japanese', perk: 'Resolve: infantry is suppressed 12% less.', mod: { sup: .88 },
     look: { cloth: '#7e7349', legs: '#7a6f48', helmet: '#5f5a37', gear: '#6a4a2c', shape: 't90' }, paint: { base: '#6a5f38', alt: '#5e5634', camo: 3, mark: 'disc' },
     units: {
       eng: { n: 'Assault engineers' },

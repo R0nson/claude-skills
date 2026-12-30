@@ -41,8 +41,8 @@ export const Build = {
   // A free spot for a building near (x, z): used by the computer player and for bases that start complete.
   findSite(t, key, cx, cz, R = 95, free) {
     const d = BUILDS[key], f = t ? 0 : Math.PI; let best = null, bw = 1e9;
-    if (d.coast) { for (let r = 0; r < 250; r += 9) for (let i = 0, n = r ? Math.ceil(r / 3) : 1; i < n; i++) { const a = i / n * TAU, x = cx + sin(a) * r, z = cz + cos(a) * r, sh = shore(x, z); if (sh < 5 || sh > 14) continue; const rot = this.seaward(x, z); if (!this.canPlace(t, key, x, z, rot, free)) return [x, z, rot]; } return null; }
-    for (let r = 14; r < R; r += 7) for (let i = 0, n = Math.ceil(r / 3.4); i < n; i++) { const a = i / n * TAU + r, x = cx + sin(a) * r, z = cz + cos(a) * r, w = r + (this.r() - .5) * 10 + (d.group === 'base' ? Math.max(0, (t ? z - cz : cz - z)) * .7 : 0); if (w >= bw) continue; if (!this.canPlace(t, key, x, z, f, free)) { bw = w; best = [x, z, f]; } }
+    if (d.coast) { for (let r = 0; r < 250; r += 9) for (let i = 0, n = r ? Math.ceil(r / 3) : 1; i < n; i++) { const a = i / n * TAU + f, x = cx + sin(a) * r, z = cz + cos(a) * r, sh = shore(x, z); if (sh < 5 || sh > 14) continue; const rot = this.seaward(x, z); if (!this.canPlace(t, key, x, z, rot, free)) return [x, z, rot]; } return null; }
+    for (let r = 14; r < R; r += 7) for (let i = 0, n = Math.ceil(r / 3.4); i < n; i++) { const a = i / n * TAU + r + f, x = cx + sin(a) * r, z = cz + cos(a) * r, w = r + (this.r() - .5) * 10 + (d.group === 'base' ? Math.max(0, (t ? z - cz : cz - z)) * .7 : 0); if (w >= bw) continue; if (!this.canPlace(t, key, x, z, f, free)) { bw = w; best = [x, z, f]; } }
     return best;
   },
 

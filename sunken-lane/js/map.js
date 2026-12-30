@@ -167,11 +167,12 @@ const narrows = (() => {
 // ==================================================================== 5. Kirua Atoll, islands in the Pacific
 const kirua = (() => {
   const IS = [[0, 0, 74, 1.25], [-196, -44, 46, 1], [196, 44, 46, 1], [-56, 190, 50, 1.25], [56, -190, 50, 1.25]], RK = [[-120, 96, 9], [120, -96, 9], [108, 118, 8], [-108, -118, 8], [262, -96, 10], [-262, 96, 10]];
-  const shore = (x, z) => Math.max(...IS.map(([a, b, r, q]) => isle(x, z, a, b, r, q)), ...RK.map(([a, b, r]) => r - dist(x, z, a, b) + 2 * N2.at(x / 6, z / 6)));
+  // the two halves of the map are the same coast turned round, so neither side has the shorter crossing
+  const raw = (x, z) => Math.max(...IS.map(([a, b, r, q]) => isle(x, z, a, b, r, q)), ...RK.map(([a, b, r]) => r - dist(x, z, a, b) + 2 * N2.at(x / 6, z / 6))), shore = (x, z) => (raw(x, z) + raw(-x, -z)) / 2, bump = (x, z) => N2.fbm(x / 28, z / 28, 2);
   return {
     id: 'kirua', n: 'Kirua Atoll', place: 'Central Pacific, 1943', kind: 'islands', d: 'Five palm islands and an airstrip. Fleets first, then landings.', theme: 'tropic', sea: 1, navy: [1, 1], nat: ['us', 'jp'], fair: 1,
     shore, parcel: wild, base: [{ x: 60, z: 292 }, { x: -60, z: -292 }], port: [{ x: 150, z: 280 }, { x: -150, z: -280 }], own: [-1, -1, -1, 0, 1], start: [680, 680], fleet: 1, village: null, fleetMakes: ['eng', 'inf', 'mg', 'at', 'rec', 'apc', 'gun', 'tb'],
-    baseH(x, z) { const s = shore(x, z); if (s < 2) return Math.max(-9, s > -22 ? s * .11 : -2.42 + (s + 22) * .3); return .55 + 1.9 * smoothstep(2, 16, s) + 2.6 * smoothstep(14, 44, s) + N2.fbm(x / 28, z / 28, 2) * 1.3 * smoothstep(8, 26, s); },
+    baseH(x, z) { const s = shore(x, z); if (s < 2) return Math.max(-9, s > -22 ? s * .11 : -2.42 + (s + 22) * .3); return .55 + 1.9 * smoothstep(2, 16, s) + 2.6 * smoothstep(14, 44, s) + (bump(x, z) + bump(-x, -z)) * .65 * smoothstep(8, 26, s); },
     points: [['Airstrip', 0, 0, 40], ['Coral head', -196, -44, 30], ['Mission bay', 196, 44, 30], ['South island', -56, 190, 32], ['North island', 56, -190, 32]],
     site({ B, road }) {
       road(13, [[-58, 9], [-30, 5], [0, 0], [30, -5], [58, -9]], { main: 1, strip: 1 });
@@ -179,7 +180,7 @@ const kirua = (() => {
     },
     copse: [[-26, 40, 13], [26, -40, 13], [-210, -56, 14], [210, 56, 14], [-76, 200, 14], [76, -200, 14], [52, 26, 11], [-52, -26, 11]], wood: 'palm',
     plant({ T, R, bags, nearB, roadD, stackless }) {
-      for (let i = 0; i < 420; i++) { const [cx, cz, r, q] = IS[i % 7 < 3 ? 0 : 1 + i % 4], a = R() * TAU, d = Math.sqrt(R()) * r, x = cx + cos(a) * d, z = cz + sin(a) * d / q; if (shore(x, z) > 5 && !nearB(x, z, 4) && roadD(x, z) > 5) T(x, z, 'palm', .95); }
+      for (let i = 0; i < 210; i++) { const [cx, cz, r, q] = IS[i % 7 < 3 ? 0 : 1 + i % 4], a = R() * TAU, d = Math.sqrt(R()) * r, x = cx + cos(a) * d, z = cz + sin(a) * d / q; for (const s of [1, -1]) if (shore(x, z) > 5 && !nearB(x * s, z * s, 4) && roadD(x * s, z * s) > 5) T(x * s, z * s, 'palm', .95); }
       for (const s of [1, -1]) { const f = s < 0 ? Math.PI : 0; for (const [x, z, r] of [[0, 46, 0], [-20, 44, .2], [44, 34, -.5], [58, 8, -1.2], [-64, 170, Math.PI], [-196, -2, 0], [-220, -20, .7], [-180, -8, -.3], [16, 14, 0], [-22, 14, 0]]) bags(x * s, z * s, r + f); }
     },
   };

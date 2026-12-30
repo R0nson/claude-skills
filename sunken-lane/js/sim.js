@@ -29,14 +29,14 @@ export class Sim {
   deploy(t) { // the force each side starts with
     const D = this.map.def, n = this.nats[t], b = this.map.base[t], P = this.map.port[t], s = t ? 1 : -1, f = t ? 0 : Math.PI, S = (r, x, z) => this.spawn(t, unitId(n, r), x, z), afloat = !!this.map.grid.boat?.[cellIdx(b.x, b.z)];
     this.raise(t, afloat ? 'fleet' : 'hq', b.x, b.z, afloat ? Math.PI / 2 : f, true);
-    if (!D.ships) { S('eng', b.x - 20, b.z + s * (afloat ? 24 : 12)); S('rifle', b.x + 18, b.z + s * (afloat ? 24 : 14)); S('mg', b.x + 2, b.z + s * (afloat ? 26 : 18)); if (this.full || D.kind === 'beach') S('rifle', b.x - 6, b.z + s * 30); }
+    if (!D.ships) { S('eng', b.x + s * 20, b.z + s * (afloat ? 24 : 12)); S('rifle', b.x - s * 18, b.z + s * (afloat ? 24 : 14)); S('mg', b.x - s * 2, b.z + s * (afloat ? 26 : 18)); if (this.full || D.kind === 'beach') S('rifle', b.x + s * 6, b.z + s * 30); } // north is south turned round
     if (this.full && !D.ships) for (const k of ['barracks', 'supply', 'depot', 'supply', 'factory', ...(this.map.grid.boat && !afloat && D.navy?.[t] ? ['yard'] : [])]) { const h = afloat ? this.obj.find(o => o.own === t) || b : b, q = this.findSite(t, k, h.x, h.z, 120, true); if (q) this.raise(t, k, ...q, true); }
     if (D.kind === 'beach' && D.attack === t) { S('rifle', b.x + 54, b.z - 22); S('at', b.x + 78, b.z - 20); S('eng', b.x - 44, b.z - 22); S('dd', P.x - 60, P.z); S('boat', P.x - 130, P.z - 12); }
     else if (D.kind === 'beach') {
       const bk = this.map.buildings.filter(q => q.type === 'bunker'), put = (r, i) => { const h = bk[i], u = S(r, h.x, h.z - 12); this.garrison(u, h); }; put('mg', 2); put('mg', 0); put('rifle', 5); put('mg', 4); put('mg', 6); S('gun', 30, 40); S('mortar', 20, -30); S('rifle', -8, -70);
       for (const [x, z] of [[-186, 60], [182, 60]]) if (!this.canPlace(t, 'coastal', x, z, 0, true)) this.raise(t, 'coastal', x, z, 0, true); for (const [x0, z0, x1, z1] of [[-130, 82, -60, 84], [44, 84, 110, 82], [-24, 66, 34, 66]]) { const L = dist(x0, z0, x1, z1), k = (L / 56) | 0 || 1; for (let i = 0; i < k; i++) for (const p of linePieces('trench', lerp(x0, x1, i / k), lerp(z0, z1, i / k), lerp(x0, x1, (i + 1) / k), lerp(z0, z1, (i + 1) / k))) if (!this.canPlace(t, 'trench', p.x, p.z, 0, true)) this.lay(t, 'trench', p); }
       for (let x = -230; x < 230; x += 40) for (const p of linePieces('wire', x, this.map.def.coast(x) - 40, x + 22, this.map.def.coast(x + 22) - 40)) if (!this.canPlace(t, 'wire', p.x, p.z, 0, true)) this.lay(t, 'wire', p);
-    } else if (P) { const ship = (r, i) => S(r, P.x + i * 34, P.z + (r === 'boat' ? s * 14 : 0)); if (D.fleet) { ship('dd', 0); ship('boat', 1); if (D.ships) { ship('boat', -1); ship('boat', 2); } } else ship('boat', 0); }
+    } else if (P) { const ship = (r, i) => S(r, P.x - s * i * 34, P.z + (r === 'boat' ? s * 14 : 0)); if (D.fleet) { ship('dd', 0); ship('boat', 1); if (D.ships) { ship('boat', -1); ship('boat', 2); } } else ship('boat', 0); }
   }
   garrison(u, b) { u.garr = b; b.occ = u; u.x = u.px = b.x; u.z = u.pz = b.z; u.order = null; u.moving = false; u.path = null; for (const m of u.men) m.in = true; this.ev('garrison', { u, b }); }
 

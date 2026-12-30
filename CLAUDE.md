@@ -822,6 +822,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - After rule changes in a game, rerun the balance test on every map before calling it done; new features tipped one map from even to 11 of 12 wins for one side and it was only caught at the end.
 - Test a setting that rebuilds the scene by changing it twice in a row in the middle of a battle, and look at everything on the field afterwards; the houses vanished on the second change.
 - Before mixing methods into a class, check that no name is already used there; a clash silently replaced the path-finding check.
+- Design a menu screen as a whole picture (real game scenes, one large focus, clear steps) before wiring its choices; adding more boxes, dropdowns and stand-in symbols to a form was corrected as looking cheap.
+- Give every test run its own output files and stop the previous run first, then check the times of the pictures; pictures from an old run were nearly reported as the new screen.
 
 ## Additional Resources
 

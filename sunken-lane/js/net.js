@@ -7,7 +7,7 @@ import { NATIONS } from './data.js';
 import { MAPS } from './map.js';
 
 export const PROTO = 3, TURN = 2, MAXP = 4;
-const now = () => performance.now(), size = o => JSON.stringify(o).length;
+const now = () => performance.now(), enc = new TextEncoder(), size = o => enc.encode(JSON.stringify(o)).length;
 
 // ---------------------------------------------------------------- transports: {me, set(patch), leave(), onpeers(list), onstate(bool)}
 class Tabs { // same browser, for trying things out
@@ -23,14 +23,21 @@ class Relay { // the WebSocket relay in server.mjs, used when the game is self-h
   tell() { this.onpeers?.([{ id: this.me, p: this.p, me: true }, ...[...this.L].map(([id, p]) => ({ id, p }))]); }
   leave() { this.w.onclose = null; this.w.close(); }
 }
+const WHY = { not_permitted: 'You need to be signed in and have access to this page', not_granted: 'You need to be signed in and have access to this page', limit_reached: 'No free room right now. Try again shortly', revoked: 'Your access to this page has changed' };
 class Host { // the page is a Claude artifact: people the page is shared with can meet in a named room
   static async open(code) {
-    const room = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), 70000))]); if (!room) throw new Error('Multiplayer is not available for this page'); const r = new Host(), n = r.n = await room.join('sl-' + code); r.p = {}; r.me = Math.random().toString(36).slice(2, 10); const map = L => { const M = new Map(); for (const q of L) { const k = q.presence?.k; if (typeof k !== 'string') continue; if (k === r.me) { r.in = true; continue; } if (!M.has(k) || M.get(k).at < q.updatedAt) M.set(k, { id: k, p: q.presence, at: q.updatedAt }); } r.onpeers?.([{ id: r.me, p: r.p, me: true }, ...M.values()]); };
-    r.u1 = n.onPeers(map); r.u2 = n.onConnection?.(v => r.onstate?.(typeof v === 'object' ? !!v?.connected : !!v)); r.map = () => map(n.peers()); r.set({ k: r.me }); for (let i = 0; i < 80 && !r.in; i++) { await new Promise(f => setTimeout(f, 100)); map(n.peers()); } if (!r.in) { r.leave(); throw new Error('Could not join. You need to be signed in and have access to this page'); } return r;
+    const lobby = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), 70000))]); if (!lobby) throw new Error('Multiplayer is not available for this page'); const r = new Host(); r.lobby = lobby; r.name = 'sl-' + code; r.p = {}; r.me = Math.random().toString(36).slice(2, 10);
+    try { await r.enter(); } catch (e) { throw new Error(WHY[e?.code] || 'Could not reach the other players. Try again'); } r.set({ k: r.me }); for (let i = 0; i < 80 && !r.in; i++) { await new Promise(f => setTimeout(f, 100)); r.tell(); } if (!r.in) { r.leave(); throw new Error('Could not join. ' + WHY.not_granted); } return r;
   }
-  set(patch) { merge(this.p, patch); Promise.resolve(this.n.presence(patch)).catch(() => { }); }
-  tell() { this.map(); }
-  leave() { try { this.u1?.(); this.u2?.(); this.n.leave(); } catch { } }
+  async enter() { // also used to come back when the room itself was lost
+    const n = this.n = await this.lobby.join(this.name); let over = false; const lost = e => { if (over || this.gone || this.n !== n) return; over = true; this.onstate?.(false); if (['upstream_error', 'limit_reached'].includes(e?.code)) this.again(1); };
+    this.off?.(); const a = n.onPeers(c => this.map(c.peers), lost), b = n.onConnection(v => { clearTimeout(this.ct); if (v) this.onstate?.(true); else this.ct = setTimeout(() => this.onstate?.(false), 2000); }, lost); this.off = () => { a(); b(); };
+  }
+  again(k) { setTimeout(async () => { if (this.gone) return; try { await this.enter(); await this.n.presence(this.p); this.onstate?.(true); } catch { if (k < 8) this.again(k + 1); } }, Math.min(8000, 700 * k)); }
+  map(L) { const M = new Map(); for (const q of L) { const k = q.presence?.k; if (typeof k !== 'string') continue; if (k === this.me) { this.in = true; continue; } if (!M.has(k) || M.get(k).at < q.updatedAt) M.set(k, { id: k, p: q.presence, at: q.updatedAt }); } this.onpeers?.([{ id: this.me, p: this.p, me: true }, ...M.values()]); }
+  set(patch) { merge(this.p, patch); this.n.presence(patch).catch(e => { if (e?.code === 'invalid_argument') console.error('record refused', e.message); }); }
+  tell() { this.map(this.n.peers()); }
+  leave() { this.gone = true; clearTimeout(this.ct); try { this.off?.(); this.n.leave().catch(() => { }); } catch { } }
 }
 const merge = (o, p) => { for (const k in p) if (p[k] === null) delete o[k]; else o[k] = p[k]; };
 export const transport = () => window.claude?.use ? Host : new URLSearchParams(location.search).has('tabs') ? Tabs : /^https?:$/.test(location.protocol) ? Relay : Tabs;
@@ -84,7 +91,7 @@ export class Match {
   // ---- my own orders
   commit(upto) {
     if (upto <= this.sent) return; const low = Math.min(...this.seats.filter(s => s !== this.me && s.live).map(s => s.ack), this.turn - 1 + 0); for (const k of this.mineQ.keys()) if (k <= Math.min(low, this.turn - 1)) this.mineQ.delete(k);
-    let q = [...this.mineQ].filter(([k]) => k > Math.min(...this.seats.filter(s => s !== this.me && s.live).map(s => s.ack), 1e9)); const room_ = 2500 - size(q), take = []; let used = 0; while (this.box.length) { const l = size(this.box[0]) + 2; if (l > 2400) { this.box.shift(); continue; } if (used + l > room_) break; used += l; take.push(this.box.shift()); }
+    let q = [...this.mineQ].filter(([k]) => k > Math.min(...this.seats.filter(s => s !== this.me && s.live).map(s => s.ack), 1e9)); const room_ = Math.min(2500, 3900 - size({ ...this.room.p, q: 0 })) - size(q), take = []; let used = 0; while (this.box.length) { const l = size(this.box[0]) + 2; if (l > 2400) { this.box.shift(); continue; } if (used + l > room_) break; used += l; take.push(this.box.shift()); }
     if (take.length) { this.mineQ.set(this.sent + 1, take); q.push([this.sent + 1, take]); } this.sent = upto; this.stamps.set(upto, now()); this.room.set({ n: upto, q });
   }
   pace() { // change how far ahead we commit, and catch up if the others are ahead of us

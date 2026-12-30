@@ -1,3 +1,3 @@
 { "name": "sunken-lane", "version": "1.0.0", "private": true, "type": "module",
   "description": "Browser WW2 real-time tactics game (three.js, no build step)",
-  "scripts": { "start": "node server.mjs", "test": "node test/headless.mjs && node test/lockstep.mjs" } }
+  "scripts": { "start": "node server.mjs", "test": "node test/headless.mjs && node test/lockstep.mjs && node test/room.mjs" } }

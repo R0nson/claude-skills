@@ -824,6 +824,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before mixing methods into a class, check that no name is already used there; a clash silently replaced the path-finding check.
 - Design a menu screen as a whole picture (real game scenes, one large focus, clear steps) before wiring its choices; adding more boxes, dropdowns and stand-in symbols to a form was corrected as looking cheap.
 - Give every test run its own output files and stop the previous run first, then check the times of the pictures; pictures from an old run were nearly reported as the new screen.
+- Write PLACEHOLDER across any stand-in picture in a layout test, and give each choice in a menu its own place, light and subject; one test picture repeated for six modes was seen as the finished menu.
 
 ## Additional Resources
 

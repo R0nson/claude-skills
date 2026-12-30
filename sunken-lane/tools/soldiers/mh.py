@@ -1,5 +1,7 @@
 import numpy as np, gzip, json, os, re
 SRC=os.path.join(os.environ.get('MEN_SRC','sources'),''); SHIP=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/men')); X=SRC+'x/'; D=X+'mpfb/mpfb/data/'
+def save(path,b): # models ship as base64 text: some hosts only hand out unknown file types as downloads
+    import base64; open(path,'w').write('{"b64":"'+base64.b64encode(b).decode()+'"}')
 def obj(p):
     V=[];T=[];F=[];FT=[];G=[];g='';M=[];m=''
     for l in open(p,errors='replace'):

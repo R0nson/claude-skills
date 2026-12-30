@@ -65,4 +65,4 @@ C=dict(run=clip('35_22',3,34,1,1,18,26),run2=clip('16_45',2,30,1,1,17,25),ready=
 C['lie']=tuple(x[-2:] if i<2 else x for i,x in enumerate(C['lie']))
 hd={'bones':TB,'clips':{}}; buf=b''; at=0
 for k,(P,q,v) in C.items(): hd['clips'][k]=dict(at=at,n=len(P),v=round(v,2)); at+=len(P); a=np.concatenate([np.round(P*8192),np.round(q.reshape(len(P),-1)*32000)],1).astype('<i2'); buf+=a.tobytes()
-h=json.dumps(hd).encode(); h+=b' '*((-len(h))%4); import os; from mh import SHIP; open(SHIP+'/motion.bin','wb').write(struct.pack('<I',len(h))+h+buf); print(at,'frames',len(buf)//1024,'KB')
+h=json.dumps(hd).encode(); h+=b' '*((-len(h))%4); from mh import SHIP,save; save(SHIP+'/motion.json',struct.pack('<I',len(h))+h+buf); print(at,'frames',len(buf)//1024,'KB')

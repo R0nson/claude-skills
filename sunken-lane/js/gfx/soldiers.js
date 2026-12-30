@@ -100,7 +100,8 @@ export const gunOf = (w, nat) => ARMS[nat]?.[w] || ANY[w] || null;
 
 // ---- files
 const URL_ = f => new URL('../../assets/men/' + f, import.meta.url).href, cache = new Map(), once = (k, f) => { if (!cache.has(k)) cache.set(k, f().catch(e => { cache.delete(k); throw e; })); return cache.get(k); };
-async function blob(name) { const r = await fetch(URL_(name + '.bin')); if (!r.ok) throw new Error(`Could not load ${name}`); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true); return { h: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), b, o: 4 + n }; }
+async function blob(name) { // binary kept as base64 text, because some hosts only hand out unknown file types as downloads
+  const r = await fetch(URL_(name + '.json')); if (!r.ok) throw new Error(`Could not load ${name}`); const s = atob((await r.json()).b64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); const b = u.buffer, n = new DataView(b).getUint32(0, true); return { h: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), b, o: 4 + n }; }
 const tl = new THREE.TextureLoader(); async function tex(f, srgb) { const t = await tl.loadAsync(URL_(f)); t.flipY = false; t.anisotropy = 4; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; }
 const pack = name => once(name, async () => {
   const [{ h, b, o }, tC, tN, tM] = await Promise.all([blob(name), tex(name + '_c.webp', 1), tex(name + '_n.jpg'), tex(name + '_m.webp')]); let at = o; const nv = h.nv, take = (T, n) => { const a = new T(b, at, n); at += Math.ceil(a.byteLength / 4) * 4; return a; }, A = (T, k, norm) => new THREE.BufferAttribute(take(T, nv * k), k, norm);

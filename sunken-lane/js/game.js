@@ -1,7 +1,7 @@
 // One battle: runs the simulation, the camera, selection and every order the player can give.
 import { Sim, DT, armOf } from './sim.js';
 import { UNITS, WEAPONS, OPS, TEAMS, BUILDS, TECH } from './data.js';
-import { HALF } from './map.js';
+import { HALF, shore } from './map.js';
 import { linePieces } from './build.js';
 import { TAU, clamp, lerp, dist, angDiff } from './util.js';
 import { PAPER, RED } from './overlay.js';
@@ -43,7 +43,7 @@ export class Game {
     this.sim = new Sim({ seed, level, spectate, map, nats, base, control: control || (spectate ? ['ai', 'ai'] : side ? ['ai', 'human'] : ['human', 'ai']) });
     this.team = side; this.spectate = spectate; this.level = level; this.acc = 0; this.speed = 1; this.link = link ? link(this.sim, side) : new Solo(this.sim, side); this.sel.clear(); this.groups = {}; this.marks = []; this.mode = this.place = null; this.face = this.aim = this.hover = this.tip = this.box = null; this.los = false; this.seenVeh = new Set(); this.ended = 0; this.lastPing = null;
     const v = this.view; v.team = side; v.all = spectate; v.time = 0; v.fires = []; this.over.fl = []; this.over.pings = []; this.mini.pings = []; const s = side ? -1 : 1, b = this.sim.map.base[side], sea = !!this.sim.map.def.ships, z = b.z - s * (sea ? 30 : 16);
-    if (!spectate) Object.assign(v.rig, { x: b.x, z: b.z, tx: b.x, tz: z, d: 190, td: sea ? 210 : 92, yaw: side ? Math.PI : 0, tyaw: side ? Math.PI : 0, tilt: 0, ttilt: 0 }); v.cut = true; return this.sim.map;
+    if (!spectate) Object.assign(v.rig, { x: b.x, z: b.z, tx: b.x + (innerWidth > 900 ? (side ? -1 : 1) * (sea ? 26 : 13) : 0), tz: z, d: 190, td: sea ? 210 : 92, yaw: side ? Math.PI : 0, tyaw: side ? Math.PI : 0, tilt: 0, ttilt: 0 }); v.cut = true; return this.sim.map;
   }
   mine() { return this.spectate ? [] : this.sim.units.filter(u => u.alive && u.team === this.team && !u.decoy && !u.d.bld); }
   works() { return this.spectate ? [] : this.sim.units.filter(u => u.alive && u.team === this.team && u.d.bld); }
@@ -60,7 +60,7 @@ export class Game {
   frame(dt) {
     const S = this.sim, V = this.view, live = this.advance(dt), g = live && !this.link.wait ? dt * this.speed : 0; if (S.over) this.ended = (this.ended || 0) + dt;
     this.read(S.events); this.control(dt); for (const u of this.sel) if (!u.alive) { this.sel.delete(u); this.emit('select'); }
-    if (this.place) this.placing(); this.over.ground(this); this.audio.listen(V.cam, S.units, dt); V.frame(S, dt, live ? clamp(this.acc / DT) : 1, g); this.over.draw(this, dt);
+    if (this.place) this.placing(); this.over.ground(this); this.audio.listen(V.cam, S.units, dt, S.map.def.sea ? clamp(.75 - shore(V.focus.x, V.focus.z) / 70) : 0); V.frame(S, dt, live ? clamp(this.acc / DT) : 1, g); this.over.draw(this, dt);
     this.mt = (this.mt || 0) + dt; if (this.mt > .1) { this.mt = 0; this.mini.draw(this); if (this.los && this.gp) { const v = this.picked().some(u => !u.men); V.setLos(S, this.gp.x, this.gp.z, v ? 2.3 : 1.6, 175); } this.hint(); }
   }
   read(ev) { // turn simulation events into messages for the player

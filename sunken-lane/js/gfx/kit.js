@@ -21,6 +21,12 @@ export function limb(a, b, r0, r1, n = 8) { const v = new THREE.Vector3(b[0] - a
 export const xf = (o, m) => { const v = new THREE.Vector3(), r = new Array(o.length); for (let i = 0; i < o.length; i += 3) { v.set(o[i], o[i + 1], o[i + 2]).applyMatrix4(m); r[i] = v.x; r[i + 1] = v.y; r[i + 2] = v.z; } return r; };
 export const move = (o, x, y, z) => { for (let i = 0; i < o.length; i += 3) { o[i] += x; o[i + 1] += y; o[i + 2] += z; } return o; };
 export const scale = (o, x, y, z) => { for (let i = 0; i < o.length; i += 3) { o[i] *= x; o[i + 1] *= y; o[i + 2] *= z; } return x * y * z < 0 ? flipT(o) : o; };
+// a filled sandbag lying along x: slumped, flat where it is loaded, pinched and tied at both ends
+export function sack(R, L = .66, W = .35, H = .235) {
+  const o = [], n = 8, S = [-1, -.93, -.72, -.25, .3, .74, .94, 1], b1 = R() * 6, b2 = R() * 6, sag = .85 + R() * .2, ring = S.map((t, i) => { const e = i === 0 || i === 7 ? .32 : i === 1 || i === 6 ? .62 : i === 2 || i === 5 ? .97 : 1.03, h = i === 0 || i === 7 ? .16 : i === 1 || i === 6 ? .5 : i === 2 || i === 5 ? .95 : sag; return Array.from({ length: n }, (_, k) => { const a = (k + .5) / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 1 + .05 * Math.sin(a * 2 + b1 + t * 3) + .035 * Math.sin(a * 3 + b2 - t * 5); return [t * L / 2 + (Math.abs(t) === 1 ? .012 * Math.sin(a * 3 + b1) : 0), Math.sign(s) * Math.pow(Math.abs(s), .62) * H / 2 * h * q - (Math.abs(t) > .9 ? .025 : 0), Math.sign(c) * Math.pow(Math.abs(c), .7) * W / 2 * e * q]; }); });
+  for (let i = 0; i < 7; i++) for (let k = 0; k < n; k++) { const a = ring[i][k], b = ring[i][(k + 1) % n], c = ring[i + 1][(k + 1) % n], d = ring[i + 1][k]; o.push(...a, ...c, ...b, ...a, ...d, ...c); }
+  for (let k = 1; k < n - 1; k++) { o.push(...ring[0][0], ...ring[0][k], ...ring[0][k + 1]); o.push(...ring[7][0], ...ring[7][k + 1], ...ring[7][k]); } return o;
+}
 export const rot = (o, x, y, z) => xf(o, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, 'YXZ')));
 const flipT = o => { for (let i = 0; i < o.length; i += 9) for (let k = 0; k < 3; k++) { const t = o[i + 3 + k]; o[i + 3 + k] = o[i + 6 + k]; o[i + 6 + k] = t; } return o; };
 export const mirror = o => flipT(scale3(o)); const scale3 = o => { const r = o.slice(); for (let i = 0; i < r.length; i += 3) r[i] = -r[i]; return r; };

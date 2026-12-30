@@ -1,6 +1,6 @@
 // Everything engineers can put up: base buildings, weapon pits, and the pieces of trench, wire, sandbag, hedgehog and mine lines.
 // Fronts face +Z. `turret` parts turn with the weapon. `flag` is the pole height for a flag in the owner's colour.
-import { Kit, prism, box, cyl, lathe, loft, ell, limb, move, rot, fix, scale } from './kit.js';
+import { Kit, prism, box, cyl, lathe, loft, ell, limb, move, rot, fix, scale, sack } from './kit.js';
 import { both, barrel, mgun } from './vehicles.js';
 import { parkPlane } from './planes.js';
 import { GUNS } from './ships.js';
@@ -8,7 +8,7 @@ import { TAU, lerp, rng } from '../util.js';
 
 const WOOD = { c: '#7d6443', l: 'wood', k: .5, r: .9 }, DWOOD = { c: '#51402c', l: 'wood', k: .5, r: .95 }, CONC = { c: '#9a968a', l: 'concrete', k: .32, r: .95 }, CONC2 = { c: '#86837a', l: 'concrete', k: .4, r: .95 }, IRON = { c: '#7b8078', l: 'corr', k: .45, r: .6 }, RUST = { c: '#76553f', l: 'rust', k: .4, r: .85 }, BRICK = { c: '#8a5442', l: 'brick', k: .42, r: 1 }, STEEL = { c: '#4d5255', k: .5, r: .55 }, DARK = { c: '#14161a', r: .3, l: 'cloth', k: .1 }, GLASS = { c: '#22343c', l: 'cloth', k: .1, r: .1 }, CANV = { c: '#6f6a45', l: 'cloth', k: .6, r: .97 }, NET = { c: '#5a6138', l: 'cloth', k: .4, r: 1 }, EARTH = { c: '#6a5236', l: 'soil', k: .3, r: 1 }, GRAV = { c: '#8a8172', l: 'gravel', k: .35, r: 1 };
 const BAGC = ['#8f7f5b', '#7f7150', '#988963'];
-const bag = (k, x, y, z, a, R) => k.add(move(rot(box(.62, .24, .34, .09), 0, a + (R() - .5) * .2, 0), x, y, z), { c: BAGC[(R() * 3) | 0], l: 'hessian', k: 1.6, r: .97 });
+const bag = (k, x, y, z, a, R) => k.add(move(rot(sack(R), (R() - .5) * .08, a + (R() - .5) * .2, (R() - .5) * .07), x, y, z), { c: BAGC[(R() * 3) | 0], l: 'hessian', k: 1.6, r: .97, crease: 75 });
 export const bagRow = (k, x0, z0, x1, z1, rows, R, y = 0) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / .6)), a = -Math.atan2(z1 - z0, x1 - x0); for (let j = 0; j < rows; j++) for (let i = 0; i < n - (j % 2); i++) { const t = (i + .5 + (j % 2) * .5) / n; bag(k, lerp(x0, x1, t), y + .12 + j * .21, lerp(z0, z1, t), a, R); if (j === 0) bag(k, lerp(x0, x1, t) - Math.sin(a) * .3, y + .12, lerp(z0, z1, t) - Math.cos(a) * .3, a, R); } };
 export const bagRing = (k, x, z, r, rows, R, gap = 0, at = Math.PI, y = 0) => { const n = Math.round(TAU * r / .6); for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = (i + (j % 2) * .5) / n * TAU; let d = Math.abs(((a - at) % TAU + TAU + Math.PI) % TAU - Math.PI); if (d < gap) continue; bag(k, x + Math.sin(a) * r, y + .12 + j * .21, z + Math.cos(a) * r, a, R); if (j < rows - 1) bag(k, x + Math.sin(a) * (r + .3), y + .12 + j * .2, z + Math.cos(a) * (r + .3), a, R); } };
 const crate = (k, x, y, z, a, s, R) => { k.add(move(rot(box(s * 1.3, s, s, .03), 0, a, 0), x, y + s / 2, z), { ...WOOD, c: ['#7d6443', '#6a6440', '#8a6f4a'][(R() * 3) | 0] }); k.add(move(rot(box(s * 1.33, s * .12, s * 1.03, .01), 0, a, 0), x, y + s * .5, z), DWOOD); };

@@ -13,15 +13,16 @@ const u = v => ({ value: v });
 export const G = {
   uTime: u(0), uNoise: u(1), uNrm: u(1), uRgh: u(1), uSSS: u(1), uSkyOn: u(1), uSun: u(new THREE.Vector3(.5, .5, .5)), uSunCol: u(new THREE.Color(1, 1, 1)), uSunV: u(new THREE.Vector3()),
   tSurf: u(null), tSurfN: u(null), tNoise: u(null), tHeight: u(null), tState: u(null), tAlb: u(null), tMask: u(null), tSky: u(null), tFow: u(null),
-  uFocus: u(new THREE.Vector3()), uCam: u(new THREE.Vector3()), uSoft: u(1), uTexel: u(.1), uWind: u(new THREE.Vector2(.8, .35)), uBlast: u(new THREE.Vector4(0, 0, 0, 0)),
+  uFocus: u(new THREE.Vector3()), uCam: u(new THREE.Vector3()), uSoft: u(1), uTexel: u(.1), uWind: u(new THREE.Vector2(.8, .35)), uBlast: u(new THREE.Vector4(0, 0, 0, 0)), tVox: u(null), tSlot: u(null), uVox: u(new THREE.Vector3(1, 1, 1)), uVoxS: u(new THREE.Vector3(1, 1, 1)), uAO: u(1),
 };
-export const layers = { grass: 0, soil: 1, gravel: 2, stone: 3, plaster: 4, slate: 5, wood: 6, metal: 7, rubble: 8, bark: 9, cloth: 10, water: 11 };
+export const layers = { grass: 0, soil: 1, gravel: 2, stone: 3, plaster: 4, slate: 5, wood: 6, metal: 7, rubble: 8, bark: 9, cloth: 10, water: 11, worn: 12, concrete: 13, brick: 14, tile: 15, plank: 16, corr: 17, rust: 18, sand: 19, hessian: 20, thatch: 21, dry: 22, plate: 23, cobble: 24 };
 
 export const COMMON = /* glsl */`
 uniform float uTime,uNoise,uNrm,uRgh,uSSS,uSkyOn,uSoft; uniform vec3 uSun,uSunCol,uSunV,uFocus,uCam; uniform vec2 uWind;
 uniform highp sampler2DArray tSurf,tSurfN; uniform sampler2D tNoise;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float cloudSh(vec2 p){ vec2 q=p/1150.+uTime*vec2(.0021,.0009); float n=texture2D(tNoise,q).r*.65+texture2D(tNoise,q*2.7+.3).r*.35; return mix(1.,mix(.46,1.,smoothstep(.30,.42,n)),uNoise); }
+vec3 tone(vec4 s){ return s.rgb*s.rgb*4.; }
 void axisUV(vec3 p,vec3 n,out vec2 uv,out vec3 t,out vec3 b){ vec3 a=abs(n); if(a.y>a.x&&a.y>a.z){uv=p.xz;t=vec3(1,0,0);b=vec3(0,0,1);}else if(a.x>a.z){uv=p.zy;t=vec3(0,0,1);b=vec3(0,1,0);}else{uv=p.xy;t=vec3(1,0,0);b=vec3(0,1,0);} }
 `;
 // Height haze used by every pass, so smoke, water and ground sit in the same air.

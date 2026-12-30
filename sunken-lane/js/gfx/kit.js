@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TAU, clamp } from '../util.js';
 import { patch, std, depthMat, layers } from './shared.js';
+import { VOX } from './vox.js';
 
 const quad = (o, a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d), tri = (o, a, b, c) => o.push(...a, ...b, ...c);
 // connect rings of equal length; flat caps at both ends
@@ -50,12 +51,12 @@ export class Kit {
 }
 
 // Shared look for everything built with the kit: object-space surface detail, relief, dust and burning.
-const KV = `attribute vec4 aS; attribute float aK; attribute vec3 aV; uniform vec2 uRoll; varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK;
+const KV = `attribute vec4 aS; attribute float aK; attribute vec3 aV; uniform vec2 uRoll; varying vec4 vS; varying vec3 vOP,vON,vBP; varying mat3 vNM; varying float vKK;
 void gear(inout vec3 p,inout vec3 n){ if(aK<.5)return; float r=p.x>0.?uRoll.x:uRoll.y; if(aK<1.5){float a=r/max(aV.x,.05),c=cos(a),s=sin(a);vec2 q=p.yz-aV.yz;p.yz=aV.yz+vec2(c*q.x-s*q.y,s*q.x+c*q.y);n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} else if(aK<2.5){p+=aV*fract(r/.17)*.17;} }`;
 const KVN = `#ifdef KIT_GEAR
  vec3 kp=position,kn=objectNormal; gear(kp,kn); objectNormal=kn;
 #endif
- vON=normal; vOP=position; vS=aS; vKK=aK; mat3 nm3=normalMatrix;
+ vON=normal; vOP=position; vBP=position; vS=aS; vKK=aK; mat3 nm3=normalMatrix;
 #ifdef USE_INSTANCING
  nm3=normalMatrix*mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz));
  vOP+=vec3(fract(instanceMatrix[3].x*.37),0.,fract(instanceMatrix[3].z*.41))*7.;
@@ -66,19 +67,25 @@ export function kitMat({ gear = false, uniforms = {}, camo = 0, extra = '', side
   const m = std({ vertexColors: true, side: side ?? THREE.FrontSide }); m.userData.u = U;
   patch(m, {
     uniforms: U, defines: (gear ? '#define KIT_GEAR\n' : '') + defines, vpars: KV + vpars, vnor, vpos: (gear ? 'transformed=kp;' : '') + vpos,
-    fpars: `varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK; uniform float uBurn,uDust,uCamo,uHeat,uRise; vec4 kS; vec3 kN;
-`, color: `if(vOP.y>uRise) discard; { vec2 uv;vec3 t,b; vec3 on=normalize(vON); axisUV(vOP,on,uv,t,b); float L=floor(vS.x+.5); kS=texture(tSurf,vec3(uv*vS.y,L)); vec3 nm=texture(tSurfN,vec3(uv*vS.y,L)).xyz; vec2 d=(nm.xy*2.-1.)*uNrm; kN=normalize(on+t*d.x+b*d.y);
- vec3 c=diffuseColor.rgb; vec4 wn=texture2D(tNoise,vOP.xz*.11+vOP.y*.07); vec4 wf=texture2D(tNoise,uv*.63+.37);
+    fpars: `varying vec4 vS; varying vec3 vOP,vON,vBP; varying mat3 vNM; varying float vKK; uniform float uBurn,uDust,uCamo,uHeat,uRise; vec4 kS; vec3 kN; float kA=1.,kR=1.,kM=0.;
+` + VOX, color: `if(vOP.y>uRise) discard; { vec2 uv;vec3 t,b; vec3 on=normalize(vON); axisUV(vOP,on,uv,t,b); float L=mod(floor(vS.x+.5),64.),slot=floor((vS.x+.5)/64.); vec2 st=uv*vS.y; kS=texture(tSurf,vec3(st,L)); vec4 nm=texture(tSurfN,vec3(st,L));
+ vec3 c=diffuseColor.rgb; vec4 wn=texture2D(tNoise,vOP.xz*.11+vOP.y*.07); vec4 wf=texture2D(tNoise,uv*.63+.37); vec2 vx=voxAO(vBP,on,slot); float edge=smoothstep(.47,.25,vx.y),cav=smoothstep(.66,.9,vx.y);
+ if(L==4.){ float w=smoothstep(.50,.60,wn.b*.7+wn.r*.45+(nm.b-.5)*.2-.06+.25*smoothstep(1.4,.1,vOP.y+kH)); vec4 s2=texture(tSurf,vec3(uv*.31,12.)),n2=texture(tSurfN,vec3(uv*.31,12.)); kS=mix(kS,s2,w); nm=mix(nm,n2,w); }
+ vec2 d=(nm.xy*2.-1.)*uNrm*(L==7.?.8:1.25); kN=normalize(on+t*d.x+b*d.y); kA=mix(1.,nm.a*vx.x,uAO); kR=kS.a*2.;
  if(uCamo>.5&&L==7.&&vKK<.5){ vec3 q=vOP+wn.rgb*.7; float sc=uCamo>2.5?.72:1.; float n1=texture2D(tNoise,(q.zx*.105+q.y*.09)*sc).r,n2=texture2D(tNoise,(q.xz*.09+q.y*.13)*sc+.45).g;
   vec3 g1=uCamo<1.5?vec3(.105,.115,.048):uCamo<2.5?vec3(.115,.135,.06):uCamo<3.5?vec3(.075,.10,.045):vec3(.075,.095,.045),g2=uCamo<2.5?vec3(.15,.062,.032):uCamo<3.5?vec3(.15,.085,.04):vec3(.19,.12,.055);
   c=mix(c,g1,smoothstep(.49,.55,n1)*.85); c=mix(c,g2,smoothstep(.55,.6,n2)*.8); if(uCamo>2.5&&uCamo<3.5) c=mix(c,vec3(.34,.25,.065),smoothstep(.014,.006,abs(n2-.46))*.8); if(uCamo>3.5) c=mix(c,vec3(.028,.03,.022),max(smoothstep(.013,.005,abs(n1-.52)),smoothstep(.013,.005,abs(n2-.575)))*.8); }
- vec3 pc=c*(kS.r*2.); pc*=mix(vec3(1.06,1.,.9),vec3(.93,1.,1.06),kS.a); pc*=.78+wn.g*.44;
- if(L==7.){ float chip=smoothstep(.63,.75,wf.g+wn.b*.16)*step(vKK,1.5); pc=mix(pc,vec3(.10,.062,.038),chip*.6); float streak=smoothstep(.5,.85,texture2D(tNoise,vec2(uv.x*.9,uv.y*.09)).g)*(1.-abs(on.y)); pc=mix(pc,pc*vec3(.62,.52,.42),streak*.55); }
- float low=smoothstep(1.55,.25,vOP.y+wn.r*.7-.3)*uDust; float topd=smoothstep(.6,1.,on.y)*uDust*.35; pc=mix(pc,vec3(.235,.185,.12)*(.7+wf.r*.6),clamp(low*.85+topd*wf.g,0.,.9));
- pc=mix(pc,vec3(.022,.019,.017)+vec3(.09,.04,.018)*smoothstep(.5,.8,wf.g),uBurn*(.72+.28*wn.r)); c=mix(c,pc,uNoise); diffuseColor.rgb=c; }
-` + color2, surf: `roughnessFactor=vS.w*mix(1.,.55+kS.b*.8,1.); metalnessFactor=vS.z*(1.-uBurn); roughnessFactor=mix(roughnessFactor,.95,max(uBurn,uDust*smoothstep(1.4,.3,vOP.y)*.8));`,
-    normal: 'normal=normalize(vNM*kN)*faceDirection;', light: light + `totalEmissiveRadiance+=vec3(1.6,.36,.05)*uHeat*uBurn*smoothstep(.55,.8,texture2D(tNoise,vOP.xz*.5+vOP.y*.3+uTime*.02).r);` + extra
+ vec3 pc=c*tone(kS); float big=texture(tSurf,vec3(st*.19+.31,L)).g; pc*=(L==7.?.86:.7)+big*(L==7.?.28:.6); pc*=.82+wn.g*.36;
+ if(L==7.||L==23.){ // paint: worn to primer and steel on the edges, rust below it, rain streaks down the sides, grime where nothing wipes it
+  vec4 rs=texture(tSurf,vec3(uv*.7,18.)); float rl=dot(rs.rgb,vec3(.33)); float on2=step(vKK,1.5); float ch=smoothstep(.74,.90,edge*.5+wf.g*.42+(rl-.4)*.5)*on2; float spot=smoothstep(.80,.90,wf.g+wn.b*.2+(rl-.45)*.35)*on2*.7;
+  pc=mix(pc,vec3(.13,.066,.036)*tone(rs),max(ch*.75,spot)); float bare=smoothstep(.86,1.,edge*.62+wf.r*.45)*on2*step(.15,vS.w); pc=mix(pc,vec3(.21,.20,.185),bare*.7); kM=bare*.75; kR=mix(kR,mix(1.35,.7,bare),max(ch,bare)); pc=mix(pc,pc*1.35+.012,edge*.35);
+  float run=smoothstep(.46,.78,texture2D(tNoise,vec2(uv.x*1.1,uv.y*.07)).g)*(1.-abs(on.y)); pc=mix(pc,pc*vec3(.62,.53,.44),run*.5); }
+ pc=mix(pc,pc*.42+vec3(.016,.012,.008),cav*.75); kR=mix(kR,1.3,cav*.6);
+ float low=smoothstep(1.35,.2,vOP.y+kH+wn.r*.7-.3)*uDust; float topd=smoothstep(.6,1.,on.y)*uDust*.35; vec4 md=texture(tSurf,vec3(uv*.55,1.)); pc=mix(pc,vec3(.225,.175,.115)*tone(md),clamp(low*(.55+wf.g*.6)+topd*wf.g+cav*uDust*.45,0.,.88)); kR=mix(kR,1.4,clamp(low+topd,0.,1.));
+ pc=mix(pc,(vec3(.022,.019,.017)+vec3(.10,.043,.018)*smoothstep(.5,.8,wf.g))*(.6+.6*tone(md).g),uBurn*(.72+.28*wn.r)); c=mix(c,pc,uNoise); diffuseColor.rgb=c; }
+` + color2, surf: `roughnessFactor=clamp(vS.w*kR,.08,1.); metalnessFactor=max(vS.z,kM)*(1.-uBurn); roughnessFactor=mix(roughnessFactor,.95,uBurn);`,
+    normal: 'normal=normalize(vNM*kN)*faceDirection;', light: light + `reflectedLight.indirectDiffuse*=kA; reflectedLight.indirectSpecular*=kA*kA; reflectedLight.directDiffuse*=mix(1.,kA,.3); reflectedLight.directSpecular*=mix(1.,kA,.7); totalEmissiveRadiance+=vec3(1.6,.36,.05)*uHeat*uBurn*smoothstep(.55,.8,texture2D(tNoise,vOP.xz*.5+vOP.y*.3+uTime*.02).r);` + extra
   });
-  if (gear) m.userData.depth = () => depthMat({ uniforms: U, vpars: KV.replace('varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK;', '').replace('attribute vec4 aS;', ''), vpos: 'vec3 dn=vec3(0.);gear(transformed,dn);' });
+  if (gear) m.userData.depth = () => depthMat({ uniforms: U, vpars: KV.replace('varying vec4 vS; varying vec3 vOP,vON,vBP; varying mat3 vNM; varying float vKK;', '').replace('attribute vec4 aS;', ''), vpos: 'vec3 dn=vec3(0.);gear(transformed,dn);' });
   return m;
 }

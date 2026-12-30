@@ -30,7 +30,7 @@ export async function makeTerrain(scene, renderer, map, q, progress) {
 
   const mk = outer => patch(std({ roughness: .95 }), {
     uniforms: { tOut: { value: tOut }, uBed: { value: new THREE.Vector3(...TH.bed) }, uRock: { value: new THREE.Vector3(...TH.rock) }, uCliff: { value: TH.seaMap ? 1 : 0 } }, defines: outer ? '#define OUTER\n' : '',
-    fpars: `uniform sampler2D tAlb,tMask,tState,tOut; uniform vec3 uBed,uRock; uniform float uCliff; vec3 gN; float gR; 
+    fpars: `uniform sampler2D tAlb,tMask,tState,tOut; uniform vec3 uBed,uRock; uniform float uCliff; uniform float uAO; vec3 gN; float gR,gA=1.; vec4 nrot(vec4 n){ vec2 d=n.xy*2.-1.; return vec4(vec2(.8*d.x-.6*d.y,.6*d.x+.8*d.y)*.5+.5,n.zw); }
  vec4 sq(sampler2D t,vec2 u){vec4 c=texture2D(t,u);c.rgb*=c.rgb;return c;}`,
     color: `{ vec2 p=vWP.xz; float dist=length(vWP-uCam); float nearK=smoothstep(260.,40.,dist);
 #ifdef OUTER
@@ -39,26 +39,32 @@ export async function makeTerrain(scene, renderer, map, q, progress) {
  vec2 uv=p/640.+.5; vec4 al=sq(tAlb,uv); vec4 mk=texture2D(tMask,uv),st=texture2D(tState,uv);
 #endif
  vec4 nz=texture2D(tNoise,p/37.),nl=texture2D(tNoise,p/210.+.3); vec2 q=mat2(.8,.6,-.6,.8)*p;
- vec4 g1=texture(tSurf,vec3(p/3.1,0.)),g2=texture(tSurf,vec3(q/11.7,0.)); vec4 s1=texture(tSurf,vec3(p/3.6,1.)),s2=texture(tSurf,vec3(q/9.3,1.)); vec4 r1=texture(tSurf,vec3(p/2.7,2.));
+ // two rotated samples of each material, swapped by noise, so that no tile repeats visibly
+ float sw=smoothstep(.40,.60,texture2D(tNoise,p/17.+.71).g);
+ #define TX(s,L,k) mix(texture(s,vec3(p/(k),L)),texture(s,vec3(q/((k)*1.13)+.37,L)),sw)
+ #define TN(L,k) mix(texture(tSurfN,vec3(p/(k),L)),nrot(texture(tSurfN,vec3(q/((k)*1.13)+.37,L))),sw)
  float an=al.a*3.14159265; vec2 fd=vec2(cos(an),sin(an)); float ph=dot(p,fd)*5.2+nz.r*1.6,fur=sin(ph); float wet=smoothstep(1.35,.1,vWP.y+nz.g*.5-.25);
- float till=mk.g*(1.-mk.r), scorch=st.r, churn=clamp(st.g*1.15+st.b*0.,0.,1.); float bare=clamp(till+churn+scorch*.8,0.,1.); float sand=clamp(1.-mk.a-mk.r-mk.g-mk.b*1.4,0.,1.); bare=smoothstep(.25,.75,max(bare,sand)+(s1.g-g1.g)*.35);
- vec3 grass=al.rgb*mix(1.,(.45+g1.r*.65+g2.r*.45),uNoise)*mix(vec3(1.),mix(vec3(1.12,1.,.72),vec3(.86,1.,.95),nl.g),uNoise);
- vec3 soilC=mix(al.rgb,vec3(.100,.070,.045),max(churn,scorch)*.85); vec3 soil=soilC*mix(1.,mix(.35+s1.r*.8+s2.r*.5,.72+s1.r*.36+s2.r*.24,sand),uNoise);
- soil*=1.-(.34*(1.-(fur*.5+.5))*mk.g*(1.-churn)*uNoise*nearK); vec3 c=mix(grass,soil,bare);
- vec3 rc=al.rgb*mix(1.,.4+r1.r*.85+s2.r*.35,uNoise); 
+ float till=mk.g*(1.-mk.r), scorch=st.r, churn=clamp(st.g*1.15,0.,1.); float sand=clamp(1.-mk.a-mk.r-mk.g-mk.b*1.4,0.,1.);
+ vec4 g1=TX(tSurf,0.,2.6),d1=TX(tSurf,22.,3.4),s1=TX(tSurf,1.,3.2),b1=TX(tSurf,19.,2.9),r1=TX(tSurf,2.,3.1); vec4 gn=TN(0.,2.6),dn2=TN(22.,3.4),sn=TN(1.,3.2),bn=TN(19.,2.9),rn=TN(2.,3.1);
+ vec3 far1=tone(texture(tSurf,vec3(q/19.,0.))),far2=tone(texture(tSurf,vec3(p/27.+.2,22.)));
+ float dry=smoothstep(.02,.10,al.r-al.g*.72+(nl.r-.5)*.10)*.85; float bare=clamp(till+churn+scorch*.8,0.,1.); bare=smoothstep(.25,.75,max(bare,sand)+(sn.b-gn.b)*.45);
+ vec3 gt=mix(tone(g1),tone(d1),dry)*mix(far1,far2,dry*.6); vec3 grass=al.rgb*mix(vec3(1.),gt,uNoise)*mix(vec3(1.),mix(vec3(1.14,1.,.72),vec3(.84,1.,.95),nl.g),uNoise);
+ vec3 soilC=mix(al.rgb,vec3(.100,.070,.045),max(churn,scorch)*.85); vec3 soil=soilC*mix(vec3(1.),mix(tone(s1),tone(b1)*(.8+.2*far2.g),sand*(1.-churn)),uNoise);
+ soil*=1.-(.42*(1.-(fur*.5+.5))*mk.g*(1.-churn)*uNoise*nearK); vec3 c=mix(grass,soil,bare);
+ float worn=smoothstep(.35,.75,nz.b*.6+nl.r*.6); vec3 rc=al.rgb*mix(vec3(1.),mix(tone(r1),tone(s1)*.86,worn*.55)*(.82+.18*far2),uNoise);
 #ifndef OUTER
  float rut=smoothstep(.55,.72,nz.r+.12*nl.g); rc*=1.-.25*rut*uNoise; 
 #endif
- c=mix(c,rc,mk.r); float stalk=mk.b*(1.-bare)*uNoise; c=mix(c,c*(.42+.75*smoothstep(.2,.8,texture(tSurf,vec3(q/1.7,0.)).r)),stalk*nearK); float trod=st.b*mk.b; c=mix(c,c*.72+vec3(.03,.02,.006),trod); 
- c=mix(c,vec3(.020,.017,.014)*(.6+s1.r),scorch*smoothstep(.15,.7,scorch+s1.g*.35-.1)*.92); c*=mix(1.,.5,wet); if(vWP.y<0.) c=mix(c,uBed*(.8+.4*nz.g),smoothstep(0.,-2.,vWP.y));
- float cl=uCliff*smoothstep(.80,.62,inverseTransformDirection(normalize(vNormal),viewMatrix).y+(nz.g-.5)*.16)*smoothstep(-.5,1.5,vWP.y); vec4 k1=texture(tSurf,vec3(vec2(q.x+q.y,vWP.y*1.6)/7.3,8.)); c=mix(c,uRock*(.35+k1.r*1.5)*mix(vec3(1.05,1.,.92),vec3(.92,1.,1.04),nl.r),cl);
+ c=mix(c,rc,smoothstep(.25,.75,mk.r+(rn.b-gn.b)*.35*step(.02,mk.r))); float stalk=mk.b*(1.-bare)*uNoise; c=mix(c,c*(.42+.75*smoothstep(.2,.8,texture(tSurf,vec3(q/1.7,0.)).r)),stalk*nearK); float trod=st.b*mk.b; c=mix(c,c*.72+vec3(.03,.02,.006),trod); 
+ c=mix(c,vec3(.020,.017,.014)*(.5+.5*tone(s1).r),scorch*smoothstep(.15,.7,scorch+sn.b*.35-.1)*.92); c*=mix(1.,.5,wet); if(vWP.y<0.) c=mix(c,uBed*(.4+.6*tone(b1)),smoothstep(0.,-2.,vWP.y));
+ vec3 wn3=inverseTransformDirection(normalize(vNormal),viewMatrix); float cl=max(uCliff,.0)*smoothstep(.80,.62,wn3.y+(nz.g-.5)*.16)*smoothstep(-.5,1.5,vWP.y); vec2 cu=vec2(q.x+q.y,vWP.y*1.6)/9.; vec4 k1=texture(tSurf,vec3(cu,8.)),kn=texture(tSurfN,vec3(cu,8.)); c=mix(c,uRock*tone(k1)*mix(vec3(1.05,1.,.92),vec3(.92,1.,1.04),nl.r),cl);
  diffuseColor.rgb=c;
- vec2 nd=(texture(tSurfN,vec3(p/3.1,0.)).rg*2.-1.)*(1.-bare)*.65+(texture(tSurfN,vec3(p/3.6,1.)).rg*2.-1.)*bare*1.15; nd=mix(nd,(texture(tSurfN,vec3(p/2.7,2.)).rg*2.-1.)*.8,mk.r); nd+=(texture(tSurfN,vec3(q/9.3,1.)).rg*2.-1.)*.5; nd*=1.-.45*sand*(1.-churn); nd+=(texture(tSurfN,vec3(vec2(q.x+q.y,vWP.y*1.6)/7.3,8.)).rg*2.-1.)*cl; nd-=fd*cos(ph)*.45*mk.g*(1.-churn)*(1.-mk.r);
+ vec4 N1=mix(mix(gn,dn2,dry),mix(sn,bn,sand*(1.-churn)),bare); N1=mix(N1,rn,mk.r); N1=mix(N1,kn,cl); vec2 nd=(N1.rg*2.-1.)*mix(1.,1.5,bare*(1.-sand)); nd*=1.-.35*sand*(1.-churn); nd-=fd*cos(ph)*.45*mk.g*(1.-churn)*(1.-mk.r); gA=mix(1.,N1.a,uAO*nearK);
 #ifndef OUTER
  float e=.35/640.; vec2 cg=vec2(texture2D(tState,uv+vec2(e,0.)).g-texture2D(tState,uv-vec2(e,0.)).g,texture2D(tState,uv+vec2(0.,e)).g-texture2D(tState,uv-vec2(0.,e)).g); nd+=cg*1.4;
 #endif
- gN=vec3(nd.x,0.,nd.y)*uNrm*mix(.35,1.,nearK); gR=mix(mix(.94,g1.b,.6),mix(.9,s1.b,.7),bare); gR=mix(gR,r1.b,mk.r); gR=mix(gR,.56,wet*.8); gR=mix(gR,.97,smoothstep(.12,-.05,vWP.y)); gR=mix(gR,.55,churn*smoothstep(.5,.3,s1.g)*.8); }`,
-    surf: 'roughnessFactor=gR;', normal: 'normal=normalize(normal+mat3(viewMatrix)*gN);'
+ gN=vec3(nd.x,0.,nd.y)*uNrm*mix(.35,1.,nearK); gR=clamp(mix(.95,mix(.92*s1.a*2.,.95,sand),bare),.5,1.); gR=mix(gR,.9,mk.r); gR=mix(gR,.56,wet*.8); gR=mix(gR,.97,smoothstep(.12,-.05,vWP.y)); gR=mix(gR,.42,churn*smoothstep(.45,.25,sn.b)*.8); }`,
+    surf: 'roughnessFactor=gR;', normal: 'normal=normalize(normal+mat3(viewMatrix)*gN);', light: 'reflectedLight.indirectDiffuse*=gA; reflectedLight.indirectSpecular*=gA*gA; reflectedLight.directDiffuse*=mix(1.,gA,.35);'
   });
   const mat = mk(false), matO = mk(true);
   // chunks

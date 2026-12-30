@@ -11,7 +11,7 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, cap = s => s[0].toUpperCase() + s.slice(1);
 const set = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k === 'width') e.style.width = v; else e.className = v; } };
 const short = d => d.n.replace(/-class.*/, ''), PAGES = ['deck', 'build', 'ops', 'tech'];
-const COLS = { land: 'Land', sky: 'Air and artillery', sea: 'Sea', home: 'Home' };
+export const BRIEF = { us: 'USA', ua: 'Ukraine', ru: 'Russia', it: 'Italy', de: 'Germany', jp: 'Japan', fr: 'France' };
 export const HELP = `<header><h2>How to play</h2><button class="x" aria-label="Close">${svg('x')}</button></header>
 <h3>Winning</h3><p>There are five points, A to E. Stand in one to take it. While you hold more than the enemy, their resolve drains. Losses cost resolve too, above all your headquarters. The first side to reach zero loses.</p><p>Points also raise your supply, which pays for everything.</p>
 <h3>Your base</h3><p>Engineers put up buildings. Select them, open Build, pick one and click the ground. Drag before letting go to turn it. Trenches, sandbags, wire, tank obstacles and mines are drawn as a line.</p><p>Barracks train infantry. A motor pool makes scout cars, half-tracks and towed guns. Tank works make tanks. A shipyard on the shore builds warships. An airfield and a howitzer battery open up support.</p><p>Right click a damaged building to repair it. Right click the ground with a building selected to set where its new units go.</p>
@@ -42,7 +42,7 @@ export class Hud {
   // ------------------------------------------------ a new battle
   begin() {
     const g = this.g, S = g.sim, t = g.team, sp = g.spectate, D = S.map.def, nat = S.nats[t]; this.nat = nat; $('hud').hidden = false; $('feed').innerHTML = ''; $('menu').hidden = true; $('bSpeed').textContent = '1×'; $('bSpeed').hidden = !!g.link.seats; $('bPause')._p = null; this.paused(); this.auto = null; this.arm = null;
-    for (const k of ['sel', 'buy', 'bLos']) $(k).hidden = sp; for (const i of [0, 1]) { set($('s' + i).querySelector('span'), 'text', NATIONS[S.nats[i]].n); $('s' + i).title = `${TEAMS[i].n}: ${NATIONS[S.nats[i]].n}`; }
+    for (const k of ['sel', 'buy', 'bLos']) $(k).hidden = sp; for (const i of [0, 1]) { set($('s' + i).querySelector('span'), 'text', BRIEF[S.nats[i]]); $('s' + i).title = `${TEAMS[i].n}: ${NATIONS[S.nats[i]].n}`; }
     $('objs').innerHTML = S.obj.map(o => `<button title="${o.name}" aria-label="${o.name}">${o.key}<i></i></button>`).join(''); [...$('objs').children].forEach((b, i) => b.onclick = () => { g.orbit = false; g.goto(S.obj[i].x, S.obj[i].z); }); if (sp) { this.tasks(false); return; }
     const card = (id, n, cost) => `<button class="unit" data-id="${id}"><canvas width="200" height="150"></canvas><em>${cost}</em><b>${n}</b><span class="q" hidden></span><i class="need"></i></button>`;
     $('deck').innerHTML = S.roster[t].map(id => card(id, short(UNITS[id]), UNITS[id].cost)).join(''); this.blds = D.ships ? [] : Object.keys(BUILDS).filter(k => k !== 'fleet' && !(BUILDS[k].coast && !D.navy?.[t]) && !(BUILDS[k].sea && !S.map.grid.boat)); $('build').innerHTML = this.blds.map(k => card(k, BUILDS[k].n, BUILDS[k].cost)).join('');
@@ -82,7 +82,7 @@ export class Hud {
     this.selection(true);
   }
   need(b, k) { const e = b.querySelector('.need'); if (e._k !== k) { e._k = k; e.innerHTML = k ? svg(k) : ''; } }
-  count(b, n) { const Q = b.querySelector('.q'), f = n.find(q => q.first); Q.hidden = !n.length; if (n.length) set(Q, 'text', `${n.length > 1 ? n.length + ' in ' : ''}${f ? Math.max(0, Math.ceil(f.T - f.t)) + 's' : 'next'}`); }
+  count(b, n) { const Q = b.querySelector('.q'), f = n.find(q => q.first); Q.hidden = !n.length; if (n.length) set(Q, 'text', `${n.length > 1 ? '×' + n.length + ' ' : ''}${f ? Math.max(0, Math.ceil(f.T - f.t)) + 's' : 'next'}`); }
   state(u) {
     const S = this.g.sim, L = [], c = (t, k = '') => L.push(`<span class="chip ${k}">${t}</span>`); if (u.d.bld) { if (u.prog < 1) { c(`Building, ${Math.floor(u.prog * 100)}%`); if (!(S.tick - (u.crewT ?? -99) < 4)) c('No engineers at work', 'w'); } if (S.t - u.hitT < 4) c('Under fire', 'b'); if (u.d.hold && u.prog >= 1) c(u.b.occ ? 'Manned' : 'Room for a squad'); if (u.kills) c(`${u.kills} ${u.kills === 1 ? 'kill' : 'kills'}`); return L.join(''); }
     if (u.fall) c('Falling back', 'w'); else if (u.pinned) c('Pinned', 'b'); else if (u.sup > 45) c('Suppressed', 'w'); if (u.boat) c('In a landing craft', 'w'); else if (u.garr) c(u.garr.st ? 'Manning a position' : 'In a house'); else if (u.men) { const m = u.men.filter(m => m.alive), v = m.reduce((a, m) => a + (m.cover || 0), 0) / m.length; c(v > 2.3 ? 'Dug in' : v > 1.3 ? 'Heavy cover' : v > .5 ? 'Light cover' : 'In the open', v > .5 ? '' : u.sup > 8 ? 'w' : ''); } else { const a = u.th ?? u.hd; if (!u.d.ship && !u.d.light && !u.moving && S.hullDown(u, u.x + Math.sin(a) * 110, u.z + Math.cos(a) * 110)) c('Hull-down'); if (u.track > 0) c('Track broken', 'b'); if (u.fire > 0) c('On fire', 'b'); }

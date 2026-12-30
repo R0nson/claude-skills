@@ -2,10 +2,10 @@
 import { NATIONS, TEAMS } from './data.js';
 import { MAPS, mapDef } from './map.js';
 import { mapPicture } from './overlay.js';
-import { $, esc } from './hud.js';
+import { $, esc, BRIEF } from './hud.js';
 import { Lobby, MAXP, transport, newCode, cleanCode } from './net.js';
 
-const NAT = Object.keys(NATIONS), BRIEF = { us: 'USA', ua: 'Ukraine', ru: 'Russia', it: 'Italy', de: 'Germany', jp: 'Japan', fr: 'France' };
+const NAT = Object.keys(NATIONS);
 const KIND = { land: 'Land', beach: 'Beach landing', channel: 'Land and sea', islands: 'Islands and fleets', sea: 'Ships only' }, LEVEL = ['Green', 'Regular', 'Veteran'], BASE = ['Headquarters only', 'Full base'];
 const seg = (name, L, v, off) => L.map(([k, n]) => `<label><input type="radio" name="${name}" value="${k}"${String(k) === String(v) ? ' checked' : ''}${off ? ' disabled' : ''}><span>${n}</span></label>`).join('');
 const sideNames = d => d.kind === 'beach' ? ['Land from the sea', 'Defend the coast'] : ['South, blue', 'North, red'];

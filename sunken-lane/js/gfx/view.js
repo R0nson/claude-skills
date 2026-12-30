@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, on, std, patch } from './shared.js';
 import { makeSurfaces } from './textures.js';
+import { Vox } from './vox.js';
 import { makeSky } from './sky.js';
 import { makeTerrain } from './terrain.js';
 import { makeFoliage } from './foliage.js';
@@ -42,12 +43,12 @@ export class View {
     this.parts = new Particles(q.samples ? 5600 : 3600); scene.add(this.parts.debris); this.post = new Post(r, q); this.fx = this.markers(); this.post.scene2.add(this.fx.mesh, this.parts.mesh); this.troops = new Troops(scene);
     this.vmat = kitMat({ gear: true }); this.lmat = kitMat({}); this.pieceG = {}; this.wind = 1; this.mmat = std({ map: markTex(), alphaTest: .35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .85 }); patch(this.mmat);
     this.fowD = new Uint8Array(GN * GN).fill(255); this.fowF = new Float32Array(GN * GN).fill(255); const t = d => { const t = new THREE.DataTexture(d, GN, GN, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; G.tFow.value = t(this.fowD); this.losD = new Uint8Array(GN * GN); this.post.comp.uniforms.tLos.value = t(this.losD);
-    this.models = {};
+    this.models = {}; this.vox = new Vox(r, q.surf <= 256);
   }
   // a fresh, unscarred battlefield
   async setMap(map, nats, step) {
     const old = this.world; if (old) { this.scene.remove(old); old.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); for (const k of ['tAlb', 'tMask', 'tHeight', 'tState']) G[k].value?.dispose(); } this.map = map; useTheme(DEF); const w = this.world = new THREE.Group(), { q, r } = this; this.scene.add(w); if (this.water) { this.post.scene2.remove(this.water.mesh); this.water.dispose(); } this.water = makeWater(q, r); this.post.scene2.add(this.water.mesh);
-    await step('Ploughing the fields', .56); this.terrain = await makeTerrain(w, r, map, q, p => step('Ploughing the fields', .56 + p * .18)); await step('Planting hedgerows', .76); this.foliage = makeFoliage(w, map, q); await step('Raising the village', .82); this.buildings = makeBuildings(w, map); await this.prepare(nats, step, .84, .92); this.primer(w); const wet = (x, z, d) => DEF.sea || DEF.river ? shore(x, z) > d : true; this.unmirrored = [...this.foliage.grass, ...this.buildings.props.filter(m => wet(m.boundingSphere.center.x, m.boundingSphere.center.z, 34 + m.boundingSphere.radius * .6)), ...this.foliage.sets.filter(c => !c.far && wet(c.x, c.z, 88)).flatMap(c => [c.near, c.farM, c.wood]), ...this.foliage.sets.filter(c => c.type === 'hedge').map(c => c.wood), ...(q.samples ? [] : this.troops.meshes())].filter(Boolean); this.reset(); this.lines = {}; this.lineL = []; this.fowF.fill(255); this.setLos(null, null); this.parts.n = 0; this.applyFx();
+    await step('Ploughing the fields', .56); this.terrain = await makeTerrain(w, r, map, q, p => step('Ploughing the fields', .56 + p * .18)); await step('Planting hedgerows', .76); this.foliage = makeFoliage(w, map, q); await step('Raising the village', .82); this.vox.release('map'); this.buildings = makeBuildings(w, map, this.vox); await this.prepare(nats, step, .84, .92); this.primer(w); const wet = (x, z, d) => DEF.sea || DEF.river ? shore(x, z) > d : true; this.unmirrored = [...this.foliage.grass, ...this.buildings.props.filter(m => wet(m.boundingSphere.center.x, m.boundingSphere.center.z, 34 + m.boundingSphere.radius * .6)), ...this.foliage.sets.filter(c => !c.far && wet(c.x, c.z, 88)).flatMap(c => [c.near, c.farM, c.wood]), ...this.foliage.sets.filter(c => c.type === 'hedge').map(c => c.wood), ...(q.samples ? [] : this.troops.meshes())].filter(Boolean); this.reset(); this.lines = {}; this.lineL = []; this.fowF.fill(255); this.setLos(null, null); this.parts.n = 0; this.applyFx();
   }
   async compile(step) { await step('Compiling shaders', .93); try { await Promise.race([this.r.compileAsync(this.scene, this.cam), new Promise(r => setTimeout(r, 25000))]); } catch { } }
   reset() {
@@ -187,7 +188,7 @@ export class View {
   }
   fow(sim, dt) { this.fT = (this.fT || 0) + dt; if (this.fT < .07) return; const k = Math.min(1, this.fT * 4); this.fT = 0; const F = this.fowF, D = this.fowD, V = this.all ? null : sim.vis[this.team]; for (let i = 0; i < F.length; i++) { const t = !V || V[i] ? 255 : 0; F[i] += (t - F[i]) * k; D[i] = F[i]; } G.tFow.value.needsUpdate = true; }
   setLos(sim, x, z, h, R) { const L = this.losD; L.fill(0); if (x == null) { this.post.comp.uniforms.uLosOn.value = 0; return; } sim.viewshed(x, z, h, R, L); for (let i = 0; i < L.length; i++) if (L[i]) L[i] = 255; const u = this.post.comp.uniforms; u.tLos.value.needsUpdate = true; u.uLosOn.value = 1; u.uLosC.value.set(x, z, R, 0); }
-  applyFx() { G.uNoise.value = +on.noise; G.uNrm.value = +on.normal; G.uRgh.value = +on.rough; G.uSSS.value = +on.sss; G.uSkyOn.value = +on.sky; this.scene.environmentIntensity = on.sky ? 1.12 : 0; this.hemi.intensity = on.sky ? 0 : 2.2; this.parts.mesh.visible = on.particles; if (this.water) this.water.U.uRefl.value = +on.reflect; this.fx.U.uBr.value = DEF.bridge ? 1 : 0; }
+  applyFx() { G.uAO.value = +on.ao; G.uNoise.value = +on.noise; G.uNrm.value = +on.normal; G.uRgh.value = +on.rough; G.uSSS.value = +on.sss; G.uSkyOn.value = +on.sky; this.scene.environmentIntensity = on.sky ? 1.12 : 0; this.hemi.intensity = on.sky ? 0 : 2.2; this.parts.mesh.visible = on.particles; if (this.water) this.water.U.uRefl.value = +on.reflect; this.fx.U.uBr.value = DEF.bridge ? 1 : 0; }
   resize(w, h, pr = 1) { this.cssW = w; this.cssH = h; this.pr = pr; this.r.setSize(Math.round(w * pr), Math.round(h * pr), false); this.cam.aspect = w / h; this.cam.fov = w < h ? 52 : 38; this.rescale(this.scale); }
   rescale(s) { this.scale = s; this.post.size(this.cssW * this.pr * s, this.cssH * this.pr * s); this.cut = true; }
   frame(sim, dt, al, gdt = dt) {

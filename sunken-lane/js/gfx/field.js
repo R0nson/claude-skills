@@ -24,10 +24,10 @@ const make = key => {
 
 export const Field = {
   // ---------------------------------------------------------------- models, built on first use
-  model(key) { return this.models[key] ||= this.prep(make(key)); },
-  prep(m) {
+  model(key) { return this.models[key] ||= this.prep(make(key), key[0]); },
+  prep(m, k) {
     const o = { ...m }, hull = m.hull; delete o.hull; delete o.turret; delete o.kits; if (m.kits) { o.main = []; for (const t of m.tur) if (t.aa) hull.merge(m.kits[t.id], t.x, t.y, t.z, t.a); else o.main.push(t); o.kitG = {}; for (const t of o.main) o.kitG[t.id] ||= m.kits[t.id].build(true); }
-    o.hullG = hull.build(true); o.turG = m.turret?.build(true); o.hm = m.mk || m.star || m.cross; o.tm = m.tmk || m.tstar; o.mg = {}; return o;
+    o.hullG = hull.build(true); o.turG = m.turret?.build(true); o.hm = m.mk || m.star || m.cross; o.tm = m.tmk || m.tstar; o.mg = {}; const P = [{ g: o.hullG }]; if (o.turG) P.push({ g: o.turG, x: m.tx, y: m.ty, z: m.tz }); this.vox.bake(P, { ground: 'vwg'.includes(k) }); for (const t in o.kitG) this.vox.bake([{ g: o.kitG[t] }]); return o;
   },
   // every model two nations can field, so nothing has to be built in the middle of a fight
   async prepare(nats, step, a, b) {

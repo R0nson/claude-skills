@@ -15,7 +15,7 @@ function windowAt(k, x, y, z, face, w, h, sh, open, R) { // face: rotation aroun
   k.add(T(box(w, h, .06, .004, 0, 0, -.005)), { c: '#0d1216', l: 'cloth', k: .1, r: .12 }); k.add(T(box(.05, h, .05, .004, 0, 0, .035)), { c: '#d6cfba', l: 'wood', k: .5 }); for (const f of [-.17, .17]) k.add(T(box(w, .04, .05, .004, 0, h * f, .035)), { c: '#d6cfba', l: 'wood', k: .5 });
   if (sh) for (const s of [1, -1]) if (R() > .08) { const a = open ? 0 : s * (.2 + R() * .3); const o = rot(box(w * .52, h * 1.02, .045, .008, s * w * .27, 0, 0), 0, a * -1, 0); k.add(T(move(o, s * (w / 2 + .1), 0, .1)), { c: sh, l: 'wood', k: .55, r: .8 }); }
 }
-function shell(type, seed, state) {
+export function shell(type, seed, state) {
   if (type === 'bunker') return bunker(seed, state); if (type === 'light') return lighthouse(state);
   const PL = TH.plaster, ST = TH.stone, SL = TH.roof, SH = TH.shutter, thatch = type === 'khata' || type === 'hut';
   const b = BTYPES[type], k = new Kit(), R = rng(seed * 91 + 7), W = b.w, D = b.d, H = b.h, RF = b.r, barn = type === 'barn', church = type === 'church', wall = type === 'hut' ? { c: ['#7d6645', '#8a7350', '#6f5b3e'][seed % 3], l: 'wood', k: .5, r: 1 } : type === 'khata' ? { c: ['#e3ddcd', '#dcd8cb', '#e6e0d0'][seed % 3], l: 'plaster', k: .22, r: 1 } : barn || church ? { c: ST[seed % 3], l: 'stone', k: .34, r: 1 } : seed % 4 === 1 ? { c: ST[seed % 3], l: 'stone', k: .34, r: 1 } : { c: PL[seed % 3], l: 'plaster', k: .28, r: 1 }, roof = thatch ? { c: ['#8f7a49', '#9a8450', '#857044'][seed % 3], l: 'bark', k: .7, r: 1, crease: 20 } : { c: SL[barn ? 1 : seed % 3], l: 'slate', k: .42, r: 1, crease: 20 }, stone = { c: ST[(seed + 1) % 3], l: 'stone', k: .34 }, bm = { c: '#3c2c1e', l: 'wood', k: .5, r: .95 }, sh = SH[seed % 3];
@@ -67,8 +67,9 @@ function lighthouse(state) {
 }
 function roofSlab(w, L, pitch, s, top, th, x = 0, off = 0) { const c = Math.cos(pitch), n = Math.sin(pitch), P = (d, t) => [s * (d * c + t * n), top - d * n + t * c]; const q = [P(off, 0), P(off + L, 0), P(off + L, th), P(off, th)]; return move(prism(q, w, .012), x, 0, 0); }
 
-export function makeBuildings(scene, map) {
-  const mat = kitMat({}), root = new THREE.Group(), cache = {}; scene.add(root); const geo = (b, s) => cache[b.type + (b.seed % 6) + s] ||= shell(b.type, b.seed % 6, s);
+export function makeBuildings(scene, map, vox) {
+  const solid = g => { vox?.bake([{ g }], { tag: 'map', ground: true }); return g; };
+  const mat = kitMat({}), root = new THREE.Group(), cache = {}; scene.add(root); const geo = (b, s) => cache[b.type + (b.seed % 6) + s] ||= solid(shell(b.type, b.seed % 6, s));
   const set = b => { const g = geo(b, b.state); if (!b.mesh) { b.mesh = new THREE.Mesh(g, mat); b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.y = b.rot; b.mesh.castShadow = b.mesh.receiveShadow = true; root.add(b.mesh); } else b.mesh.geometry = g; }; map.buildings.forEach(b => b.st || set(b));
   // ---- three-arch bridge
   if (DEF.bridge) { const BRIDGE = DEF.bridge, k = new Kit(), hl = BRIDGE.hl + 3, sp = new THREE.Shape(), st = { c: '#a3957a', l: 'stone', k: .34, crease: 30 }; sp.moveTo(-hl, -3); sp.lineTo(-hl, deckY(-14)); for (let z = -hl; z <= hl; z += 1) sp.lineTo(z, deckY(clamp(z, -16, 16)) - .05); sp.lineTo(hl, -3); for (const [c, r] of [[9.2, 3.1], [0, 4.1], [-9.2, 3.1]]) { sp.lineTo(c + r, -3); sp.lineTo(c + r, -.9); for (let i = 1; i <= 14; i++) { const a = i / 14 * Math.PI; sp.lineTo(c + Math.cos(a) * r, -.9 + Math.sin(a) * Math.min(r, 2.9)); } sp.lineTo(c - r, -3); } sp.lineTo(-hl, -3);

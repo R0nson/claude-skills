@@ -116,7 +116,7 @@ void skin(out vec4 a,out vec4 b,out vec4 c){ a=b=c=vec4(0.); at(a,b,c,iA.x,1.-iA
 mat3 iRot(){ float c=cos(iP.w),s=sin(iP.w),cx=cos(iR.x),sx=sin(iR.x),cz=cos(iR.y),sz=sin(iR.y); return mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(1.,0.,0.,0.,cx,sx,0.,-sx,cx)*mat3(cz,sz,0.,-sz,cz,0.,0.,0.,1.); }`;
 const POS = 'vec4 p4=vec4(position/8192.,1.); transformed=iP.xyz+iRot()*(vec3(dot(ka,p4),dot(kb,p4),dot(kc,p4))*iR.z);';
 export class Troops {
-  constructor(scene, max = 260) { this.scene = scene; this.max = max; this.sets = {}; this.rows = {}; this.eye = V(0, 40, 0); this.k = 1; this.U = { tBones: { value: null } }; this.mats = {}; this.dep = depthMat({ uniforms: this.U, vpars: SKIN, vpos: 'vec4 ka,kb,kc; skin(ka,kb,kc); ' + POS }); this.dep.side = THREE.DoubleSide; this.busy = new Map(); }
+  constructor(scene, max = 128) { this.scene = scene; this.max = max; this.sets = {}; this.rows = {}; this.eye = V(0, 40, 0); this.k = 1; this.U = { tBones: { value: null } }; this.mats = {}; this.dep = depthMat({ uniforms: this.U, vpars: SKIN, vpos: 'vec4 ka,kb,kc; skin(ka,kb,kc); ' + POS }); this.dep.side = THREE.DoubleSide; this.busy = new Map(); }
   mat(name, U) {
     if (this.mats[name]) return this.mats[name]; const gun = name === 'arms', m = std({ side: THREE.DoubleSide }); return this.mats[name] = patch(m, {
       uniforms: { ...U, ...this.U }, defines: gun ? '#define ARMS\n' : '', vpars: SKIN + ' varying vec2 vT; varying vec3 vON; varying mat3 vNM; varying float vTint;',
@@ -136,7 +136,7 @@ export class Troops {
 ` });
   }
   mk(key, attrs, lods, mat) {
-    this.sets[key] = lods.map((ix, i) => { const G = new THREE.InstancedBufferGeometry(); for (const k in attrs) G.setAttribute(k, attrs[k]); G.setIndex(ix); const I = {}; for (const k of ['iP', 'iR', 'iA']) { const a = I[k] = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(k, a); } G.instanceCount = 0; const m = new THREE.Mesh(G, mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = this.dep; m.visible = false; this.scene.add(m); return { G, m, I, n: 0 }; });
+    this.sets[key] = lods.map((ix, i) => { const G = new THREE.InstancedBufferGeometry(); for (const k in attrs) G.setAttribute(k, attrs[k]); G.setIndex(ix); const I = {}; for (const k of ['iP', 'iR', 'iA']) { const a = I[k] = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(k, a); } G.instanceCount = 0; G._maxInstanceCount = Infinity; const m = new THREE.Mesh(G, mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = this.dep; m.visible = false; this.scene.add(m); return { G, m, I, n: 0, max: this.max }; });
   }
   bake(J) { // bone matrices for this build of man; everyone shares one texture, stacked by skeleton
     const id = J.head.join(); if (this.rows[id] !== undefined) return this.rows[id]; const S = new Skeleton(J, this.M), D = new Float32Array(NB * 3 * 4 * ROWS), old = this.D, at = old ? old.length / (NB * 12) : 0; for (const k in CLIPS) { const [n, , f, loop] = CLIPS[k], a = clip[k].at; for (let i = 0; i < n; i++) S.write(f(S, i, n), D, a + i); D.copyWithin((a + n) * NB * 12, (loop ? a : a + n - 1) * NB * 12, ((loop ? a : a + n - 1) + 1) * NB * 12); }
@@ -147,6 +147,10 @@ export class Troops {
   }
   meshes() { return Object.values(this.sets).flatMap(s => s.map(l => l.m)); }
   begin() { for (const k in this.sets) for (const l of this.sets[k]) l.n = 0; }
-  put(key, nat, P, R, A) { const S = this.sets[key]; if (!S) return; const d = Math.hypot(P[0] - this.eye.x, P[1] - this.eye.y, P[2] - this.eye.z) * this.k, s = S[d < 34 ? 0 : d < 120 ? 1 : 2]; if (s.n >= this.max) return; const i = s.n++ * 4, o = this.off[nat] || 0; s.I.iP.array.set(P, i); s.I.iR.array.set(R, i); const a = s.I.iA.array; a[i] = A[0] + o; a[i + 1] = A[1] + o; a[i + 2] = A[2]; a[i + 3] = 0; }
+  put(key, nat, x, y, z, hd, pitch, roll, size, seed, fr, prev, bl) {
+    const S = this.sets[key]; if (!S) return; const e = this.eye, d = Math.sqrt((x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2) * this.k, s = S[d < 34 ? 0 : d < 120 ? 1 : 2]; if (s.n >= s.max) this.grow(s); const i = s.n++ * 4, o = this.off[nat] || 0, P = s.I.iP.array, R = s.I.iR.array, A = s.I.iA.array;
+    P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = hd; R[i] = pitch; R[i + 1] = roll; R[i + 2] = size; R[i + 3] = seed; A[i] = fr + o; A[i + 1] = prev + o; A[i + 2] = bl;
+  }
+  grow(s) { s.max *= 2; for (const k in s.I) { const a = new THREE.InstancedBufferAttribute(new Float32Array(s.max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); a.array.set(s.I[k].array); s.I[k] = a; s.G.setAttribute(k, a); } }
   end() { for (const k in this.sets) for (const s of this.sets[k]) { s.G.instanceCount = s.n; s.m.visible = s.n > 0; if (s.n) for (const a in s.I) { const t = s.I[a]; t.clearUpdateRanges(); t.addUpdateRange(0, s.n * 4); t.needsUpdate = true; } } }
 }

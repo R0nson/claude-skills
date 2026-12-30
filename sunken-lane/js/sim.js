@@ -1,7 +1,7 @@
 // Deterministic battle simulation. No rendering here: the view reads state and drains `events`.
-import { rng, clamp, lerp, dist, angDiff, turnTo, TAU, sin, cos, atan2, hypot } from './util.js';
+import { rng, clamp, lerp, dist, angDiff, turnTo, TAU, sin, cos, atan2, hypot, unpackIds } from './util.js';
 import { buildMap, stampBuilding, dilate, setCost, cellIdx, cellOf, cellPos, GN, GC, HV, HC, HALF, HS, onBridge } from './map.js';
-import { WEAPONS, UNITS, OPS, RULES, NATIONS, CRAFT, ROSTER, BUILDS, TECH, unitId, opCost, opCd } from './data.js';
+import { WEAPONS, UNITS, OPS, RULES, SIZES, NATIONS, CRAFT, ROSTER, BUILDS, TECH, unitId, opCost, opCd } from './data.js';
 import { Commander } from './ai.js';
 import { Build, rectDist, linePieces } from './build.js';
 import { Near, Field, viewCells, midCell } from './crowd.js';
@@ -16,9 +16,10 @@ const DECK = [[-.8, 2.6], [.8, 2.6], [-.8, 1.3], [.8, 1.3], [-.8, 0], [.8, 0], [
 export const foot = u => !!u.men && !u.boat, soft = u => !!u.boat || !!u.d.light, armOf = u => u.boat ? CRAFT.arm : u.d.arm, eyeOf = u => u.garr ? Math.max(5.2, u.garr.h) : u.d.eye || (u.tr ? .9 : 0) + (u.boat ? 3 : u.men ? 1.6 : 2.4);
 
 export class Sim {
-  constructor({ seed = 7, control = ['human', 'ai'], level = 1, spectate = false, map = 'valcourt', nats = ['us', 'de'], base = 0 } = {}) {
+  constructor({ seed = 7, control = ['human', 'ai'], level = 1, spectate = false, map = 'valcourt', nats = ['us', 'de'], base = 0, size = 0 } = {}) {
+    this.rule = SIZES[size] || SIZES[0]; this.scale = this.rule.cap / SIZES[0].cap; this.room = 1 + (Math.sqrt(this.scale) - 1) * .8;
     this.r = rng(seed); this.map = buildMap(map); this.nats = nats; this.t = 0; this.tick = 0; this.units = []; this.shells = []; this.torps = []; this.events = []; this.smokes = []; this.reveals = []; this.sites = []; this.mines = []; this.full = base; this.pending = []; this.uid = 1; this.over = null; const D = this.map.def;
-    this.side = [0, 1].map(t => ({ nat: nats[t], mod: NATIONS[nats[t]].mod, supply: D.start?.[t] ?? RULES.start, income: 0, resolve: D.resolve?.[t] ?? RULES.resolve, max: D.resolve?.[t] ?? RULES.resolve, cap: 0, cds: {}, tech: {}, lost: 0, killed: 0, men: 0, veh: 0, ships: 0 }));
+    this.side = [0, 1].map(t => ({ nat: nats[t], mod: NATIONS[nats[t]].mod, supply: (D.start?.[t] ?? RULES.start) * (1 + (this.scale - 1) * .35), income: 0, resolve: D.resolve?.[t] ?? RULES.resolve, max: D.resolve?.[t] ?? RULES.resolve, cap: 0, cds: {}, tech: {}, lost: 0, killed: 0, men: 0, veh: 0, ships: 0 }));
     this.roster = [0, 1].map(t => ROSTER[nats[t]].filter(id => UNITS[id].ship ? D.navy?.[t] : !D.ships)); this.opKeys = Object.keys(OPS).filter(k => !(OPS[k].land && D.sea));
     this.obj = this.map.objectives.map((o, i) => ({ ...o, own: D.own[i], prog: 0, who: -1, contested: false }));
     this.vis = [0, 1].map(() => new Uint8Array(GN * GN)); this.visNext = [0, 1].map(() => new Uint8Array(GN * GN)); this.pathQ = []; this.level = level; this.ver = 0; this.mult = [1, 1];
@@ -38,19 +39,25 @@ export class Sim {
       for (const [x, z] of [[-186, 60], [182, 60]]) if (!this.canPlace(t, 'coastal', x, z, 0, true)) this.raise(t, 'coastal', x, z, 0, true); for (const [x0, z0, x1, z1] of [[-130, 82, -60, 84], [44, 84, 110, 82], [-24, 66, 34, 66]]) { const L = dist(x0, z0, x1, z1), k = (L / 56) | 0 || 1; for (let i = 0; i < k; i++) for (const p of linePieces('trench', lerp(x0, x1, i / k), lerp(z0, z1, i / k), lerp(x0, x1, (i + 1) / k), lerp(z0, z1, (i + 1) / k))) if (!this.canPlace(t, 'trench', p.x, p.z, 0, true)) this.lay(t, 'trench', p); }
       for (let x = -230; x < 230; x += 40) for (const p of linePieces('wire', x, this.map.def.coast(x) - 40, x + 22, this.map.def.coast(x + 22) - 40)) if (!this.canPlace(t, 'wire', p.x, p.z, 0, true)) this.lay(t, 'wire', p);
     } else if (P) { const ship = (r, i) => S(r, P.x - s * i * 34, P.z + (r === 'boat' ? s * 14 : 0)); if (D.fleet) { ship('dd', 0); ship('boat', 1); if (D.ships) { ship('boat', -1); ship('boat', 2); } } else ship('boat', 0); }
+    this.muster(t, afloat);
+  }
+  muster(t, afloat) { // the rest of the force in a big battle, drawn up in ranks in front of the base
+    let left = this.rule.force; if (!left) return; const D = this.map.def, n = this.nats[t], b = this.map.base[t], P = this.map.port[t], f = t ? 1 : -1, sea = ['dd', 'boat', 'boat', 'dd', 'ca', 'boat'], land = ['rifle', 'tank', 'rifle', 'mg', 'apc', 'rifle', 'at', 'tank', 'scout', 'rifle', 'mortar', 'gun', 'rifle', 'td', 'mg', 'rifle', 'apc', 'at', 'rifle', 'tank', 'eng'], wide = afloat ? 9 : 14, gx = afloat ? 21 : 13, gz = afloat ? 21 : 11;
+    if (D.navy?.[t] && P) { let c = D.ships ? left : left * .22; if (!D.ships) left -= c; for (let i = 0; c > 0 && i < 60; i++) { const id = unitId(n, sea[i % sea.length]), d = UNITS[id], s = i % 2 ? 1 : -1, x = clamp(P.x + s * (((i % 10) >> 1) + 1) * 42, -HALF + 30, HALF - 30), z = P.z + f * (18 + ((i / 10) | 0) * 34), [a, e] = this.nearestOpen(x, z, { d }); c -= d.cap; this.spawn(t, id, a, e); } }
+    if (D.ships) return; for (let i = 0; left > 0 && i < 260; i++) { const id = unitId(n, land[i % land.length]), d = UNITS[id], c = i % wide, r = (i / wide) | 0, x = clamp(b.x + (c - (wide - 1) / 2) * gx + (r % 2 ? gx / 2 : 0), -HALF + 10, HALF - 10), z = b.z + f * ((afloat ? 40 : 34) + r * gz); left -= d.cap; const [a, e] = afloat ? [x, z] : this.nearestOpen(x, z, { d, men: d.men }); this.spawn(t, id, a, e); }
   }
   garrison(u, b) { u.garr = b; b.occ = u; u.x = u.px = b.x; u.z = u.pz = b.z; u.order = null; u.moving = false; u.path = null; for (const m of u.men) m.in = true; this.ev('garrison', { u, b }); }
 
   // ---------------------------------------------------------------- commands: the only way a player changes the battle.
   // They are plain arrays so they can travel between browsers, and everything in them is checked because it may come from someone else.
   cmd(t, c) {
-    if (!Array.isArray(c) || this.over) return; const num = v => typeof v === 'number' && v === v && Math.abs(v) < 1e4, own = l => (Array.isArray(l) ? l.slice(0, 60) : []).map(i => this.units.find(u => u.id === i && u.alive && u.team === t && !u.decoy)).filter(Boolean);
+    if (!Array.isArray(c) || this.over) return; const num = v => typeof v === 'number' && v === v && Math.abs(v) < 1e4, own = l => { const L = unpackIds(l), M = new Map(); for (const u of this.units) if (u.alive && u.team === t && !u.decoy) M.set(u.id, u); return L.map(i => M.get(i)).filter(Boolean); };
     if (c[0] === 'o') {
       const [, ids, k, x, z, hd, ref, add] = c, us = own(ids); if (!us.length) return; const o = { k }; if (num(x) && num(z)) { o.x = clamp(x, -HALF, HALF); o.z = clamp(z, -HALF, HALF); } if (num(hd)) o.hd = hd;
       if (k === 'attack') { o.u = this.units.find(u => u.id === ref && u.alive && u.team !== t); if (!o.u || !o.u.seen[t]) return; } else if (k === 'garrison') { o.b = this.map.buildings[ref]; if (!o.b) return; } else if (k === 'shell') { if (o.x === undefined) return; o.smoke = !!ref; } else if (k === 'move' || k === 'amove' || k === 'reverse') { if (o.x === undefined) return; } else if (k !== 'stop' && k !== 'retreat') return;
       this.order(us, o, !!add);
     } else if (c[0] === 'h') for (const u of own(c[1])) u.hold = !!c[2];
-    else if (c[0] === 'b') { if (this.roster[t].includes(c[1])) this.buy(t, c[1], c[2]); }
+    else if (c[0] === 'b') { if (this.roster[t].includes(c[1])) for (let i = clamp(c[3] | 0, 1, 20); i > 0 && !this.buy(t, c[1], c[2]); i--); }
     else if (c[0] === 'c') { const [, ids, k, x, z, rot, x1, z1] = c, us = own(ids).filter(u => u.d.icon === 'eng'); if (us.length && BUILDS[k] && [x, z].every(num)) this.place(t, us, k, clamp(x, -HALF, HALF), clamp(z, -HALF, HALF), num(rot) ? rot : 0, num(x1) ? x1 : x, num(z1) ? z1 : z); }
     else if (c[0] === 'r') { const us = own(c[1]).filter(u => u.d.icon === 'eng'), b = this.units.find(u => u.id === c[2] && u.alive && u.d.bld && u.team === t && !u.afloat) || this.sites.find(q => q.id === c[2] && q.team === t); if (b) for (const u of us) { u.queue = []; this.begin(u, { k: 'build', site: b }); } }
     else if (c[0] === 'x' || c[0] === 's' || c[0] === 'y') { const b = this.units.find(u => u.id === c[1] && u.alive && u.d.bld && u.team === t); if (!b) return; if (c[0] === 'y') { if (num(c[2]) && num(c[3])) b.rally = { x: clamp(c[2], -HALF, HALF), z: clamp(c[3], -HALF, HALF) }; } else if (c[0] === 'x') { const q = b.line[c[2] | 0]; if (q) { b.line.splice(c[2] | 0, 1); if (q.tech) this.side[t].supply += TECH[q.tech].cost; else { this.side[t].supply += UNITS[q.id].cost; this.side[t].cap -= UNITS[q.id].cap; } } } else if (!['hq', 'fleet'].includes(b.d.key)) { this.side[t].supply += Math.round(b.d.cost * (b.prog < .05 ? 1 : .5)); b.d.lose0 = 1; const l = this.side[t].resolve; this.kill(b, null); this.side[t].resolve = l; } }
@@ -76,8 +83,8 @@ export class Sim {
   menAlive(u) { let n = 0; if (u.men) for (const m of u.men) if (m.alive) n++; return n; }
   strength(u) { return (u.men ? this.menAlive(u) / u.men.length : u.hp / u.maxhp) * (u.boat ? u.boat.hp / u.boat.max : 1); }
 
-  canBuy(t, id) { const d = UNITS[id], s = this.side[t], b = this.maker(t, id); return d.tech && !s.tech[d.tech] ? 'tech' : !b ? 'needs' : this.t < d.unlock ? 'locked' : s.supply < d.cost ? 'supply' : s.cap + d.cap > RULES.cap ? 'cap' : b.line.length > 5 ? 'full' : null; }
-  buy(t, id, at) { const why = this.canBuy(t, id); if (why) return why; const s = this.side[t], d = UNITS[id], b = this.units.find(u => u.id === at && u.alive && u.team === t && u.prog >= 1 && u.makes?.includes(d.icon) && u.line.length < 6) || this.maker(t, id); s.supply -= d.cost; s.cap += d.cap; b.line.push({ id, t: 0, T: (5 + d.cost / 23) * (b.d.key === 'hq' && d.icon !== 'eng' ? 1.35 : 1) }); return null; }
+  canBuy(t, id) { const d = UNITS[id], s = this.side[t], b = this.maker(t, id); return d.tech && !s.tech[d.tech] ? 'tech' : !b ? 'needs' : this.t < d.unlock ? 'locked' : s.supply < d.cost ? 'supply' : s.cap + d.cap > this.rule.cap ? 'cap' : b.line.length >= this.rule.line ? 'full' : null; }
+  buy(t, id, at) { const why = this.canBuy(t, id); if (why) return why; const s = this.side[t], d = UNITS[id], b = this.units.find(u => u.id === at && u.alive && u.team === t && u.prog >= 1 && u.makes?.includes(d.icon) && u.line.length < this.rule.line) || this.maker(t, id); s.supply -= d.cost; s.cap += d.cap; b.line.push({ id, t: 0, T: (5 + d.cost / 23) / this.rule.build * (b.d.key === 'hq' && d.icon !== 'eng' ? 1.35 : 1) }); return null; }
   canOp(t, k) { const o = OPS[k], s = this.side[t]; return o.tech && !s.tech[o.tech] ? 'tech' : !this.opReady(t, k) ? 'needs' : this.t < o.unlock ? 'locked' : (s.cds[k] || 0) > this.t ? 'cooldown' : s.supply < opCost(s.nat, k) ? 'supply' : null; }
   op(t, k, x, z) {
     const why = this.canOp(t, k); if (why) return why; const o = OPS[k], s = this.side[t]; s.supply -= opCost(s.nat, k); s.cds[k] = this.t + opCd(s.nat, k); const at = (d, f) => this.pending.push({ at: this.t + d, f });
@@ -101,7 +108,7 @@ export class Sim {
     const hd = o.hd ?? atan2(o.x - cx, o.z - cz); const sorted = [...us].sort((a, b) => (a.men ? 0 : 1) - (b.men ? 0 : 1)), big = us.some(u => u.d.len > 40), gap = big ? 46 : us.some(u => u.d.ship) ? 24 : 13;
     sorted.forEach((u, i) => {
       const q = { ...o }; if (q.k === 'move' || q.k === 'amove' || q.k === 'reverse') {
-        if (n > 1) { const w = Math.min(n, big ? 3 : 5), col = i % w, row = (i / w) | 0, [ox, oz] = this.off([(col - (w - 1) / 2) * gap, -row * gap], hd); q.x += ox; q.z += oz; }
+        if (n > 1) { const w = Math.min(n, big ? Math.max(3, Math.round(Math.sqrt(n))) : n > 12 ? Math.min(24, Math.round(Math.sqrt(n * 2.2))) : 5), col = i % w, row = (i / w) | 0, [ox, oz] = this.off([(col - (w - 1) / 2) * gap, -row * gap], hd); q.x += ox; q.z += oz; }
         [q.x, q.z] = this.nearestOpen(q.x, q.z, u); q.face = o.hd;
       }
       if (append && (u.order || u.queue.length)) u.queue.push(q); else { u.queue = []; this.begin(u, q); }
@@ -221,7 +228,7 @@ export class Sim {
       else if (!o.contested && o.prog > 0) o.prog = Math.max(0, o.prog - dt / 20);
       if (o.own >= 0) own[o.own]++;
     }
-    for (const t of [0, 1]) { const s = this.side[t]; s.income = (RULES.base + own[t] * RULES.perPoint + Math.max(0, own[1 - t] - own[t]) * RULES.relief) * this.mult[t] * (s.mod.inc || 1) * (s.tech.supply ? 1.15 : 1) + this.units.reduce((a, u) => a + (u.d.inc && u.alive && u.team === t && u.prog >= 1 ? u.d.inc : 0), 0); s.supply = Math.min(1500, s.supply + s.income * dt); s.own = own[t]; const d = own[1 - t] - own[t]; if (d > 0) this.lose(t, d * RULES.drain * dt); }
+    for (const t of [0, 1]) { const s = this.side[t]; s.income = (RULES.base + own[t] * RULES.perPoint + Math.max(0, own[1 - t] - own[t]) * RULES.relief) * this.mult[t] * (s.mod.inc || 1) * (s.tech.supply ? 1.15 : 1) * this.rule.inc + this.units.reduce((a, u) => a + (u.d.inc && u.alive && u.team === t && u.prog >= 1 ? u.d.inc : 0), 0) * this.rule.inc; s.supply = Math.min(this.rule.bank, s.supply + s.income * dt); s.own = own[t]; const d = own[1 - t] - own[t]; if (d > 0) this.lose(t, d * RULES.drain * dt); }
   }
   lose(t, n) { const s = this.side[t]; s.resolve = Math.max(0, s.resolve - n); if (s.resolve <= 0 && !this.over) { this.over = { win: 1 - t }; this.ev('over', this.over); } }
 
@@ -327,7 +334,7 @@ export class Sim {
   }
   hurt(e, m, dmg, by, from, blast) {
     m.hp -= dmg; if (m.hp > 0 || !m.alive) return; m.alive = false; const w = e.garr && this.window(e.garr, from || e, m.i); this.ev('casualty', { u: e, m, x: w ? w.x : m.x, z: w ? w.z : m.z, hd: m.hd, st: m.st, from: from ? { x: from.x, z: from.z } : null, blast: blast || 0, inside: !!e.garr });
-    this.side[e.team].men++; this.lose(e.team, .4); e.sup = Math.min(110, e.sup + 8); if (by) { by.kills++; this.side[by.team].killed++; } if (!this.menAlive(e)) this.kill(e, by);
+    this.side[e.team].men++; this.lose(e.team, .4 * this.rule.grief); e.sup = Math.min(110, e.sup + 8); if (by) { by.kills++; this.side[by.team].killed++; } if (!this.menAlive(e)) this.kill(e, by);
   }
   // hull-down: the ground hides the hull but not the turret
   hullDown(e, sx, sz) { if (e.boat || e.d.ship || e.d.bld) return false; const L = dist(sx, sz, e.x, e.z); if (L < 25) return false; const f = (h) => { const n = 14, ay = this.map.ground(sx, sz) + 2.1, by = this.map.ground(e.x, e.z) + h; for (let k = 1; k < n; k++) { const s = Math.min(26, L * .6) * k / n + 2.6, t = 1 - s / L, x = lerp(sx, e.x, t), z = lerp(sz, e.z, t), q = cellIdx(x, z), w = this.map.grid.kind[q] === 4 || this.map.grid.kind[q] === 6 ? this.map.grid.block[q] : 0; if (this.map.hAt(x, z) + w > lerp(ay, by, t)) return false; } return true; }; return !f(.85) && f(2.3); }
@@ -352,8 +359,8 @@ export class Sim {
   damage(e, n, by) { if (!e.alive) return; if (e.d.bld) { e.hitT = this.t; e.hp -= n * (e.prog < 1 ? 1.6 : 1); if (e.hp <= 0) this.kill(e, by); return; } if (e.boat) { e.hitT = this.t; e.boat.hp -= n; if (e.boat.hp <= 0) this.kill(e, by); return; } if (e.decoy && by) { e.hp = 0; } else e.hp -= n; if (e.hp <= 0) this.kill(e, by); }
   kill(u, by) {
     if (!u.alive) return; u.alive = false; u.died = this.t; if (u.d.bld) { for (const q of u.line) if (q.id) this.side[u.team].cap -= UNITS[q.id].cap; this.collapse(u, by); return; } const s = this.side[u.team]; if (u.garr) u.garr.occ = null; if (u.decoy) { this.ev('decoydown', { u }); return; }
-    s.cap -= u.d.cap; s.lost++; if (u.boat) { this.ev('sunk', { u, by }); if (u.men) for (const m of u.men) if (m.alive) { m.alive = false; s.men++; } this.lose(u.team, u.d.cap * 1.7); if (by) { by.kills++; this.side[by.team].killed++; } return; } if (u.d.ship) { s.ships++; this.lose(u.team, u.d.cap * 1.8); if (by) { by.kills++; this.side[by.team].killed++; } this.ev('sunk', { u, by }); return; } if (!u.men) { s.veh++; this.lose(u.team, u.d.cap * 1.7); if (by) { by.kills++; this.side[by.team].killed++; } this.ev('wreck', { u, by }); const q = cellIdx(u.x, u.z), G = this.map.grid; if (G.inf[q]) { G.cover[q] = 2; G.block[q] = Math.max(G.block[q], 1.6); G.inf[q] = Math.max(G.inf[q], 1.8); setCost(G, q, null, onBridge(u.x, u.z) ? G.light[q] : 0, Math.max(6, G.tankW[q])); } this.boomFx(u); }
-    else { this.lose(u.team, 1.5); this.ev('squadlost', { u, by }); }
+    s.cap -= u.d.cap; s.lost++; if (u.boat) { this.ev('sunk', { u, by }); if (u.men) for (const m of u.men) if (m.alive) { m.alive = false; s.men++; } this.lose(u.team, u.d.cap * 1.7 * this.rule.grief); if (by) { by.kills++; this.side[by.team].killed++; } return; } if (u.d.ship) { s.ships++; this.lose(u.team, u.d.cap * 1.8 * this.rule.grief); if (by) { by.kills++; this.side[by.team].killed++; } this.ev('sunk', { u, by }); return; } if (!u.men) { s.veh++; this.lose(u.team, u.d.cap * 1.7 * this.rule.grief); if (by) { by.kills++; this.side[by.team].killed++; } this.ev('wreck', { u, by }); const q = cellIdx(u.x, u.z), G = this.map.grid; if (G.inf[q]) { G.cover[q] = 2; G.block[q] = Math.max(G.block[q], 1.6); G.inf[q] = Math.max(G.inf[q], 1.8); setCost(G, q, null, onBridge(u.x, u.z) ? G.light[q] : 0, Math.max(6, G.tankW[q])); } this.boomFx(u); }
+    else { this.lose(u.team, 1.5 * this.rule.grief); this.ev('squadlost', { u, by }); }
   }
   boomFx(u) { for (const e of this.near.at(u.x, u.z, 14, [])) if (e.alive && foot(e) && dist(e.x, e.z, u.x, u.z) < 14) for (const m of e.men) if (m.alive && dist(m.x, m.z, u.x, u.z) < 6 && this.r() < .4) this.hurt(e, m, 90, null, u, 1); }
   boom(x, z, r, dmg, sup, team, by, o = {}) {

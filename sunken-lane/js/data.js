@@ -185,4 +185,12 @@ export const TECH = {
 // The two teams. Team 0 starts in the south and is always blue, team 1 in the north and red.
 export const TEAMS = [{ n: 'Blue', color: '#7fb2d9' }, { n: 'Red', color: '#e2805f' }];
 export const RULES = { start: 520, base: 3.6, perPoint: .9, cap: 44, resolve: 400, drain: .24, relief: .3 };
+// How big the armies get. cap: strength limit, units: about how many units that is, inc: income, build: how fast buildings turn units out,
+// line: orders waiting per building, bank: most supply that can be saved, grief: how much one loss hurts morale, force: strength at the start
+export const SIZES = [
+  { n: 'Company', cap: 44, units: 18, inc: 1, build: 1, line: 6, bank: 1500, grief: 1, force: 0 },
+  { n: 'Battalion', cap: 120, units: 50, inc: 2.4, build: 1.8, line: 10, bank: 3000, grief: .43, force: 34 },
+  { n: 'Regiment', cap: 300, units: 125, inc: 5.5, build: 3.4, line: 16, bank: 6000, grief: .2, force: 90 },
+  { n: 'Division', cap: 600, units: 250, inc: 10.5, build: 5.5, line: 24, bank: 10000, grief: .11, force: 190 }
+];
 export const CRAFT = { hp: 85, arm: [12, 8, 8], spd: 8.6, turn: 1.1, board: 2.4, land: 1.5 };

@@ -61,3 +61,6 @@ export class Noise {
     return [Math.sqrt(f1), Math.sqrt(f2), id];
   }
 }
+// lists of unit numbers travel short: sorted, each as the step from the one before, in base 36
+export const packIds = L => { const S = [...L].sort((a, b) => a - b); let p = 0; return S.length < 5 ? S : S.map(i => { const d = i - p; p = i; return d.toString(36); }).join('.'); };
+export const unpackIds = l => { if (Array.isArray(l)) return l.slice(0, 60); if (typeof l !== 'string' || l.length > 3000) return []; let p = 0; return l.split('.').slice(0, 400).map(s => p += parseInt(s, 36) || 0); };

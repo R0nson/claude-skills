@@ -6,7 +6,7 @@
 import { NATIONS } from './data.js';
 import { MAPS } from './map.js';
 
-export const PROTO = 4, TURN = 2, MAXP = 4;
+export const PROTO = 5, TURN = 2, MAXP = 4;
 const now = () => performance.now(), enc = new TextEncoder(), size = o => enc.encode(JSON.stringify(o)).length;
 
 // ---------------------------------------------------------------- transports: {me, set(patch), leave(), onpeers(list), onstate(bool)}
@@ -47,7 +47,7 @@ export const cleanCode = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g
 
 // ---------------------------------------------------------------- the lobby
 const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, n) : '', nat = v => NATIONS[v] ? v : 'us', int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
-export const safeCfg = c => ({ map: MAPS.some(m => m.id === c?.map) ? c.map : 'valcourt', level: int(c?.level, 0, 2, 1), base: int(c?.base, 0, 1, 0), foe: nat(c?.foe) });
+export const safeCfg = c => ({ map: MAPS.some(m => m.id === c?.map) ? c.map : 'valcourt', level: int(c?.level, 0, 2, 1), base: int(c?.base, 0, 1, 0), size: int(c?.size, 0, 3, 0), foe: nat(c?.foe) });
 export class Lobby {
   constructor(room, code, me) { this.room = room; this.code = code; this.cfg = safeCfg(me.cfg); this.mine = { v: PROTO, nm: str(me.name, 18) || 'Player', t: me.team | 0, na: nat(me.nat), r: 0, j: Date.now() }; room.onpeers = L => this.peers(L); room.onstate = v => { this.on = v; this.changed?.(); }; this.on = true; this.L = []; this.set({}); room.tell?.(); this.beat = setInterval(() => room.tell?.(), 1500); }
   set(p) { Object.assign(this.mine, p); this.room.set({ ...this.mine, c: this.cfg }); this.peers(this.last || []); }

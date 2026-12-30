@@ -60,7 +60,14 @@ export class Kit {
 }
 
 // Shared look for everything built with the kit: object-space surface detail, relief, dust and burning.
-const KV = `attribute vec4 aS; attribute float aK; attribute vec3 aV; uniform vec2 uRoll; varying vec4 vS; varying vec3 vOP,vON,vBP; varying mat3 vNM; varying float vKK;
+const KV = `attribute vec4 aS; attribute float aK; attribute vec3 aV;
+#ifdef KIT_MANY
+attribute vec4 iQ,iK; attribute vec3 iC; varying vec4 vI; varying vec3 vIC;
+#define uRoll iQ.xy
+#else
+uniform vec2 uRoll;
+#endif
+ varying vec4 vS; varying vec3 vOP,vON,vBP; varying mat3 vNM; varying float vKK;
 void gear(inout vec3 p,inout vec3 n){ if(aK<.5)return; float r=p.x>0.?uRoll.x:uRoll.y; if(aK<1.5){float a=r/max(aV.x,.05),c=cos(a),s=sin(a);vec2 q=p.yz-aV.yz;p.yz=aV.yz+vec2(c*q.x-s*q.y,s*q.x+c*q.y);n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} else if(aK<2.5){p+=aV*fract(r/.17)*.17;} }`;
 const KVN = `#ifdef KIT_GEAR
  vec3 kp=position,kn=objectNormal; gear(kp,kn); objectNormal=kn;
@@ -68,7 +75,11 @@ const KVN = `#ifdef KIT_GEAR
  vON=normal; vOP=position; vBP=position; vS=aS; vKK=aK; mat3 nm3=normalMatrix;
 #ifdef USE_INSTANCING
  nm3=normalMatrix*mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz));
+ #ifdef KIT_MANY
+ vOP+=vec3(iK.z,0.,iK.w)*7.; vI=vec4(iQ.zw,iK.xy); vIC=iC;
+ #else
  vOP+=vec3(fract(instanceMatrix[3].x*.37),0.,fract(instanceMatrix[3].z*.41))*7.;
+ #endif
 #endif
  vNM=nm3;`;
 // Ship plating worked out from the hull's own measurements (strakes, staggered butts, frames, rivets, weeping rust), so no plate is a copy of another. uSeed tells sister ships apart.
@@ -100,12 +111,24 @@ void shell(vec2 uv,vec3 on,vec3 p,out vec3 col,out vec2 dn,out float ro,out floa
 void laid(vec3 p,out vec3 col,out vec2 dn,out float ro,out float gr){ vec2 q=vec2(p.x+9.,p.z); vec2 fw=min(fwidth(q),vec2(.5)); float w=.118,r=floor(q.x/w),x=mod(q.x,w),len=mix(1.5,2.9,hh(r)),z=q.y+hh(r+5.)*30.,c=floor(z/len); z-=c*len; float id=hh(vec2(r,c)),ex=min(x,w-x),ez=min(z,len-z),near=min(1.,.03/max(fw.x,1e-4)); vec4 w0=nz(q*.05),w1=nz(vec2(q.x*2.6+id*7.,q.y*.31+id*3.)),w2=nz(q*.27);
  float sm=max(ln(ex,.006,fw.x),ln(ez,.005,fw.y)); float t=1.+(id-.5)*.42*max(near,.25)+(w1.r-.5)*.5*near+(w0.r-.5)*.55+(w2.g-.5)*.3; col=t*mix(vec3(1.06,1.,.90),vec3(.94,1.,1.06),clamp(hh(vec2(c+2.,r))*.6+w2.r*.4,0.,1.)); col*=1.-.72*sm; dn=vec2((x<w*.5?-1.:1.)*exp(-ex/(.008+fw.x))*.4*near,(w1.g-.5)*.12); ro=1.+(w1.b-.5)*.3; gr=smoothstep(.52,.8,w2.b*.6+w0.g*.5)*.55; }
 `;
-export function kitMat({ gear = false, uniforms = {}, camo = 0, extra = '', side, defines = '', vpos = '', vpars = '', light = '', vnor = KVN, color2 = '' } = {}) {
+export function kitMat({ gear = false, many = false, uniforms = {}, camo = 0, extra = '', side, defines = '', vpos = '', vpars = '', light = '', vnor = KVN, color2 = '' } = {}) {
   const U = { uRoll: { value: new THREE.Vector2() }, uBurn: { value: 0 }, uDust: { value: gear ? .55 : 0 }, uCamo: { value: camo }, uCam2: { value: new THREE.Color(.05, .06, .05) }, uHeat: { value: 0 }, uRise: { value: 1e5 }, uSeed: { value: 0 }, ...uniforms };
   const m = std({ vertexColors: true, side: side ?? THREE.FrontSide }); m.userData.u = U;
   patch(m, {
-    uniforms: U, defines: (gear ? '#define KIT_GEAR\n' : '') + defines, vpars: KV + vpars, vnor, vpos: (gear ? 'transformed=kp;' : '') + vpos,
-    fpars: `varying vec4 vS; varying vec3 vOP,vON,vBP; varying mat3 vNM; varying float vKK; uniform float uBurn,uDust,uCamo,uHeat,uRise; uniform vec3 uCam2; vec4 kS; vec3 kN; float kA=1.,kR=1.,kM=0.;
+    uniforms: U, defines: (gear ? '#define KIT_GEAR\n' : '') + (many ? '#define KIT_MANY\n' : '') + defines, vpars: KV + vpars, vnor, vpos: (gear ? 'transformed=kp;' : '') + vpos,
+    fpars: `varying vec4 vS; varying vec3 vOP,vON,vBP; varying mat3 vNM; varying float vKK;
+#ifdef KIT_MANY
+varying vec4 vI; varying vec3 vIC;
+#define uBurn vI.x
+#define uHeat vI.y
+#define uDust vI.z
+#define uCamo vI.w
+#define uCam2 vIC
+const float uRise=1e5;
+#else
+uniform float uBurn,uDust,uCamo,uHeat,uRise; uniform vec3 uCam2;
+#endif
+ vec4 kS; vec3 kN; float kA=1.,kR=1.,kM=0.;
 ` + SHELL + VOX, color: `if(vOP.y>uRise) discard; { vec2 uv;vec3 t,b; vec3 on=normalize(vON); axisUV(vOP,on,uv,t,b); float L=mod(floor(vS.x+.5),64.),slot=floor((vS.x+.5)/64.); vec2 st=uv*vS.y; vec4 nm; bool sp=uSeed>0.&&(L==23.||L==16.&&abs(on.y)>.7); float ru=0.,gr=0.; if(sp){ vec3 sc; vec2 sn; float so; if(L==23.) shell(uv,on,vOP,sc,sn,so,ru,gr); else { laid(vOP,sc,sn,so,gr); } vec4 mc,mn; free2(L==23.?7.:16.,L==23.?uv*.55:vOP.zx*.21,mc,mn); float ma=L==23.?.45:.0; kS=vec4(.5*sqrt(max(sc,.05))*mix(vec3(1.),mc.rgb*2.,ma),clamp(.5*so*mix(1.,mc.a*2.,.5),0.,1.)); if(L==16.) sn=sn.yx; nm=vec4(.5+sn*.5+(mn.xy-.5)*.5*step(20.,L),.5,1.); } else if(L==7.||L==23.||L==18.||L==13.) free2(L,st,kS,nm); else { kS=texture(tSurf,vec3(st,L)); nm=texture(tSurfN,vec3(st,L)); }
  if(L==13.){ float fl=.35+.35*abs(on.y); kS.rgb=mix(kS.rgb,vec3(.5),fl); nm.xy=mix(nm.xy,vec2(.5),fl*.8); }
  vec3 c=diffuseColor.rgb; float rub=L==7.?smoothstep(.024,.013,max(c.r,max(c.g,c.b)))*step(.85,vS.w):0.; vec4 wn=texture2D(tNoise,vOP.xz*.11+vOP.y*.07); vec4 wf=nz(uv*.63+.37); vec2 vx=voxAO(vBP,on,slot); float edge=smoothstep(.47,.25,vx.y),cav=smoothstep(.66,.9,vx.y);

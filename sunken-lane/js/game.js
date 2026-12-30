@@ -3,7 +3,7 @@ import { Sim, DT, armOf } from './sim.js';
 import { UNITS, WEAPONS, OPS, TEAMS, BUILDS, TECH } from './data.js';
 import { HALF, shore } from './map.js';
 import { linePieces } from './build.js';
-import { TAU, clamp, lerp, dist, angDiff } from './util.js';
+import { TAU, clamp, lerp, dist, angDiff, packIds } from './util.js';
 import { PAPER, RED } from './overlay.js';
 
 const naval = u => !!u.d.ship && u.d.w.some(w => WEAPONS[w].kind === 'naval');
@@ -39,8 +39,8 @@ export class Game {
   }
   emit(k, ...a) { this.on[k]?.(...a); }
   get paused() { return !!this.link?.paused; }
-  begin({ side = 0, level = 1, spectate = false, seed = (Math.random() * 1e6) | 0, map = 'valcourt', nats = ['us', 'de'], base = 0, control, link }) {
-    this.sim = new Sim({ seed, level, spectate, map, nats, base, control: control || (spectate ? ['ai', 'ai'] : side ? ['ai', 'human'] : ['human', 'ai']) });
+  begin({ side = 0, level = 1, spectate = false, seed = (Math.random() * 1e6) | 0, map = 'valcourt', nats = ['us', 'de'], base = 0, size = 0, control, link }) {
+    this.sim = new Sim({ seed, level, spectate, map, nats, base, size, control: control || (spectate ? ['ai', 'ai'] : side ? ['ai', 'human'] : ['human', 'ai']) });
     this.team = side; this.spectate = spectate; this.level = level; this.acc = 0; this.speed = 1; this.link = link ? link(this.sim, side) : new Solo(this.sim, side); this.sel.clear(); this.groups = {}; this.marks = []; this.mode = this.place = null; this.face = this.aim = this.hover = this.tip = this.box = null; this.los = false; this.seenVeh = new Set(); this.ended = 0; this.lastPing = null;
     const v = this.view; v.team = side; v.all = spectate; v.time = 0; v.fires = []; this.over.fl = []; this.over.pings = []; this.mini.pings = []; const s = side ? -1 : 1, b = this.sim.map.base[side], sea = !!this.sim.map.def.ships, z = b.z - s * (sea ? 30 : 16);
     if (!spectate) Object.assign(v.rig, { x: b.x, z: b.z, tx: b.x + (innerWidth > 900 ? (side ? -1 : 1) * (sea ? 26 : 13) : 0), tz: z, d: 190, td: sea ? 210 : 92, yaw: side ? Math.PI : 0, tyaw: side ? Math.PI : 0, tilt: 0, ttilt: 0 }); v.cut = true; return this.sim.map;
@@ -126,13 +126,13 @@ export class Game {
 
   // ------------------------------------------------ orders
   send(c) { this.link.send(c); }
-  issue(us, k, o = {}, append) { const ids = us.map(u => u.id); for (let i = 0; i < ids.length; i += 40) this.send(['o', ids.slice(i, i + 40), k, o.x === undefined ? null : r1(o.x), o.z === undefined ? null : r1(o.z), o.hd === undefined || o.hd === null ? null : r3(o.hd), o.ref ?? null, append ? 1 : 0]); }
+  issue(us, k, o = {}, append) { this.send(['o', packIds(us.map(u => u.id)), k, o.x === undefined ? null : r1(o.x), o.z === undefined ? null : r1(o.z), o.hd === undefined || o.hd === null ? null : r3(o.hd), o.ref ?? null, append ? 1 : 0]); }
   mark(x, z, c = PAPER) { this.over.pings.push({ x, z, c, t: 0 }); }
   setMode(m) { this.mode = this.mode === m ? null : m; this.aim = null; this.place = null; this.view.ghost?.(null); if (this.mode?.startsWith('build:')) this.place = { key: this.mode.slice(6), rot: this.team ? 0 : Math.PI, x: 0, z: 0, why: 'unseen', step: 0, set: false }; if (this.mode) { if (this.touch) { this.gp = this.view.pick(this.view.cssW / 2, this.view.cssH * .42); if (this.place) Object.assign(this.place, { x: this.gp.x, z: this.gp.z, x1: this.gp.x + 9, z1: this.gp.z, set: true }); } else this.point(); } this.emit('mode'); }
   give(k, o, append, col = PAPER) { const L = this.picked().filter(u => u.team === this.team && !u.d.bld); if (!L.length) return; this.issue(L, k, o, append); if (o?.x !== undefined) this.mark(o.x, o.z, col); this.audio.ui('order'); this.emit('select'); }
   command(k) { // a button or hotkey
-    const L = this.picked().filter(ORDERS[k][4]); if (!L.length) return; if (k === 'build') return this.emit('page', 'build'); if (ORDERS[k][3]) return this.setMode(k); if (k === 'hold') { const v = !L.every(u => u.hold); this.send(['h', L.map(u => u.id), v ? 1 : 0]); this.audio.ui('order'); setTimeout(() => this.emit('select'), 60); return; }
-    if (k === 'repair') { const b = L[0]; if (b.prog >= 1 && b.hp >= b.maxhp - 1) return this.emit('feed', 'It does not need repairs'); const E = this.crew(b.x, b.z); if (!E.length) return this.deny('You have no engineers'); this.send(['r', E.map(u => u.id), b.id]); this.audio.ui('order'); return; }
+    const L = this.picked().filter(ORDERS[k][4]); if (!L.length) return; if (k === 'build') return this.emit('page', 'build'); if (ORDERS[k][3]) return this.setMode(k); if (k === 'hold') { const v = !L.every(u => u.hold); this.send(['h', packIds(L.map(u => u.id)), v ? 1 : 0]); this.audio.ui('order'); setTimeout(() => this.emit('select'), 60); return; }
+    if (k === 'repair') { const b = L[0]; if (b.prog >= 1 && b.hp >= b.maxhp - 1) return this.emit('feed', 'It does not need repairs'); const E = this.crew(b.x, b.z); if (!E.length) return this.deny('You have no engineers'); this.send(['r', packIds(E.map(u => u.id)), b.id]); this.audio.ui('order'); return; }
     if (k === 'raze') { for (const b of L) this.send(['s', b.id]); return; } this.give(k);
   }
   deny(text) { this.audio.ui('deny'); this.emit('feed', text, undefined, undefined, 'warn'); }
@@ -146,12 +146,13 @@ export class Game {
     if (L.every(u => u.d.bld)) { let n = 0; for (const b of L) if (b.makes?.length) { n = 1; this.send(['y', b.id, r1(p.x), r1(p.z)]); } if (n) { this.mark(p.x, p.z); this.audio.ui('order'); } return !!n; }
     if (hd === undefined) {
       const e = this.unitAt(x, y, false) || this.bldAt(x, y, false); if (e) { if (e.seen[this.team]) this.give('attack', { ref: e.id }, append, RED); else this.give('amove', { x: e.x, z: e.z }, append, RED); return true; }
-      const E = this.engineers(), own = this.bldAt(x, y, true); if (E.length) { const s = own && !own.afloat && (own.prog < 1 || own.hp < own.maxhp - 1) ? own : this.siteAt(p); if (s) { this.send(['r', E.map(u => u.id), s.id]); this.mark(s.x, s.z); this.audio.ui('order'); const rest = L.filter(u => !E.includes(u)); if (rest.length) this.issue(rest, 'move', p, append); return true; } }
+      const E = this.engineers(), own = this.bldAt(x, y, true); if (E.length) { const s = own && !own.afloat && (own.prog < 1 || own.hp < own.maxhp - 1) ? own : this.siteAt(p); if (s) { this.send(['r', packIds(E.map(u => u.id)), s.id]); this.mark(s.x, s.z); this.audio.ui('order'); const rest = L.filter(u => !E.includes(u)); if (rest.length) this.issue(rest, 'move', p, append); return true; } }
       const b = this.houseOn(x, y) || this.houseAt(p), inf = L.filter(u => u.men && !u.d.gun); if (this.canHold(b) && inf.length) { inf.sort((a, c) => dist(a.x, a.z, b.x, b.z) - dist(c.x, c.z, b.x, b.z)); this.issue([inf[0]], 'garrison', { x: b.x, z: b.z, ref: this.sim.map.buildings.indexOf(b) }, append); const rest = L.filter(u => u !== inf[0]); if (rest.length) this.issue(rest, 'move', p, append); this.mark(b.x, b.z); this.audio.ui('order'); this.emit('select'); return true; }
     }
     this.give('move', { x: p.x, z: p.z, hd }, append); return true;
   }
-  buy(id) { const w = this.sim.canBuy(this.team, id); if (w) { this.deny(`${UNITS[id].n}: ${WHY[w]}`); return false; } const at = this.picked().find(b => b.makes?.includes(UNITS[id].icon)); this.send(['b', id, at?.id ?? null]); this.audio.ui('ui'); return true; }
+  get lot() { return this.sim.scale > 1 ? this.lots || 1 : 1; }
+  buy(id, n = this.lot) { const w = this.sim.canBuy(this.team, id); if (w) { this.deny(`${UNITS[id].n}: ${WHY[w]}`); return false; } const at = this.picked().find(b => b.makes?.includes(UNITS[id].icon)); this.send(['b', id, at?.id ?? null, n]); this.audio.ui('ui'); return true; }
   study(k) { const w = this.sim.canStudy(this.team, k); if (w) { if (w !== 'done' && w !== 'busy') this.deny(`${TECH[k].n}: ${w === 'needs' ? this.sim.units.some(u => u.alive && u.team === this.team && u.d.study && u.prog >= 1) ? `needs a ${BUILDS[TECH[k].needs]?.n.toLowerCase()}` : 'build a research facility first' : WHY[w]}`); return false; } const at = this.picked().find(b => b.d.study); this.send(['t', k, at?.id ?? null]); this.audio.ui('ui'); return true; }
 
   // ------------------------------------------------ building
@@ -161,7 +162,7 @@ export class Game {
     p.r = d.coast ? S.seaward(p.x, p.z) : p.rot; const why = S.canPlace(t, p.key, p.x, p.z, p.r); p.why = sd.supply < d.cost && !['needs', 'max'].includes(why) ? 'supply' : why; p.cost = d.cost; this.view.ghost({ key: p.key, nat: S.nats[t], x: p.x, z: p.z, y: this.view.map.ground(p.x, p.z), rot: p.r, ok: !p.why });
   }
   put(keep) { // send the engineers to work
-    const p = this.place, d = BUILDS[p.key]; if (!p.set) return; this.placing(); if (p.why) { this.deny(NOPLACE[p.why] || 'Cannot build here'); return; } const E = this.crew(p.x, p.z); if (!E.length) return this.deny('You have no engineers. Train a squad first'); this.send(['c', E.map(u => u.id), p.key, r1(p.x), r1(p.z), r3(p.r ?? p.rot), r1(p.x1 ?? p.x), r1(p.z1 ?? p.z)]); this.audio.ui('order'); this.mark(p.x, p.z); if (keep || d.line) { p.step = 0; if (this.touch && d.line) { const dx = p.x1 - p.x, dz = p.z1 - p.z; Object.assign(p, { x: p.x1, z: p.z1, x1: p.x1 + dx, z1: p.z1 + dz }); } } else this.setMode(null);
+    const p = this.place, d = BUILDS[p.key]; if (!p.set) return; this.placing(); if (p.why) { this.deny(NOPLACE[p.why] || 'Cannot build here'); return; } const E = this.crew(p.x, p.z); if (!E.length) return this.deny('You have no engineers. Train a squad first'); this.send(['c', packIds(E.map(u => u.id)), p.key, r1(p.x), r1(p.z), r3(p.r ?? p.rot), r1(p.x1 ?? p.x), r1(p.z1 ?? p.z)]); this.audio.ui('order'); this.mark(p.x, p.z); if (keep || d.line) { p.step = 0; if (this.touch && d.line) { const dx = p.x1 - p.x, dz = p.z1 - p.z; Object.assign(p, { x: p.x1, z: p.z1, x1: p.x1 + dx, z1: p.z1 + dz }); } } else this.setMode(null);
   }
   turn(a) { if (this.place) { this.place.rot += a; this.emit('mode'); } }
 
@@ -203,7 +204,7 @@ export class Game {
       if (/^Digit[1-9]$/.test(e.code)) { const n = e.code[5]; if (e.shiftKey) { if (this.sel.size) { this.groups[n] = this.picked(); this.emit('feed', `Group ${n} set`); } } else { const L = (this.groups[n] || []).filter(u => u.alive); if (L.length) { const again = L.length === this.sel.size && L.every(u => this.sel.has(u)); this.select(L); if (again) this.goto(L[0].x, L[0].z); } } return; }
       if (e.code === 'Space') return this.emit('pause'); if (e.code === 'Escape') { if (this.mode || this.los) { if (this.mode) this.setMode(this.mode); this.los = false; this.view.setLos(null, null); this.aim = null; this.emit('mode'); } else if (this.sel.size) this.select([]); else this.emit('menu'); return; }
       if (e.code === 'Tab') return this.nextIdle(this.mine()); if (this.spectate) return; if (this.place && k === 'R') return this.turn(TAU / 16);
-      if (k === 'N') return this.nextIdle(this.mine().filter(u => u.d.icon === 'eng')); if (k === 'M') { const h = this.works().find(u => ['hq', 'fleet'].includes(u.d.key)); if (h) { this.select([h]); this.goto(h.x, h.z); } return; }
+      if (k === 'U') return this.select(this.mine().filter(u => u.d.icon !== 'eng')); if (k === 'N') return this.nextIdle(this.mine().filter(u => u.d.icon === 'eng')); if (k === 'M') { const h = this.works().find(u => ['hq', 'fleet'].includes(u.d.key)); if (h) { this.select([h]); this.goto(h.x, h.z); } return; }
       if (k === 'L') return this.toggleLos(); if (k === 'Z') return this.strategic(); if (k === 'F' && this.lastPing) return this.goto(this.lastPing.x, this.lastPing.z); for (const o in ORDERS) if (ORDERS[o][1] === k && this.picked().some(ORDERS[o][4])) return this.command(o); });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); });
   }
@@ -211,7 +212,7 @@ export class Game {
   click(x, y, add, tap) { // pick something of ours; a tap elsewhere is an order
     let u = this.unitAt(x, y, true); if (u?.decoy) u = null; const b = u ? null : this.bldAt(x, y, true);
     if (tap && b && this.picked().some(q => !q.d.bld)) { if (this.engineers().length && (b.prog < 1 || b.hp < b.maxhp - 1) || b.d.hold && this.canHold(b.b)) { this.context(x, y, false); return; } }
-    u ||= b; if (!u) { if (tap) { if (!this.context(x, y, false)) this.select([], false); } else if (!add) this.select([], false); return; } const n = performance.now(); if (this.lastU === u && n - this.lastT < 360) this.sameType(u); else if (add && this.sel.has(u)) { this.sel.delete(u); this.emit('select'); } else this.select([u], add && !u.d.bld); this.lastU = u; this.lastT = n;
+    u ||= b; if (!u) { if (tap) { if (!this.context(x, y, false)) this.select([], false); } else if (!add) this.select([], false); return; } const n = performance.now(); if (this.lastU === u && n - this.lastT < 360) this.sameType(u); else if (add && this.sel.has(u)) { this.sel.delete(u); this.emit('select'); } else this.select(u.pack?.length && !u.d.bld ? u.pack.filter(v => v.alive) : [u], add && !u.d.bld); this.lastU = u; this.lastT = n;
   }
   toggleLos() { this.los = !this.los; if (!this.los) this.view.setLos(null, null); else if (!this.gp || this.touch) this.gp = this.sel.size ? { x: this.picked()[0].x, z: this.picked()[0].z } : { x: this.view.focus.x, z: this.view.focus.z }; this.emit('mode'); }
   point() { // hover and aiming reticle, limited to once a frame

@@ -9,6 +9,7 @@ import { planeModel, planeLook } from './planes.js';
 import { shipModel, shipLook, transport, craftModel } from './ships.js';
 import { workModel, scaffold, rubble, flagPole, PIECE } from './works.js';
 import { frame } from './soldiers.js';
+import { Pool } from './pool.js';
 import { T as TH } from './theme.js';
 import { UNITS, WEAPONS, NATIONS, BUILDS, TEAMS, ROSTER } from '../data.js';
 import { shore } from '../map.js';
@@ -30,7 +31,7 @@ export const Field = {
   prep(m, k) {
     const o = { ...m }, hull = m.hull; delete o.hull; delete o.turret; delete o.kits; if (m.kits) { o.main = []; for (const t of m.tur) if (t.aa) hull.merge(m.kits[t.id], t.x, t.y, t.z, t.a); else o.main.push(t); o.kitG = {}; for (const t of o.main) o.kitG[t.id] ||= m.kits[t.id].build(true); }
     o.men = hull.men; o.tmen = m.turret?.men; o.hullG = hull.build(true); o.turG = m.turret?.build(true); o.hm = m.mk || m.star || m.cross; o.tm = m.tmk || m.tstar; o.mg = {}; const P = [{ g: o.hullG }]; if (o.turG) P.push({ g: o.turG, x: m.tx, y: m.ty, z: m.tz }); if (m.detail) { o.detG = m.detail.build(true); o.finG = m.fine.build(true); delete o.detail; delete o.fine; for (const t in o.kitG) shade([[o.kitG[t], 1]], { cell: .06, reach: .9 }); shade([[o.hullG, 1], [o.detG, 1], [o.finG, 0]], { floor: -.3 }); o.hands = {}; for (const t in m.kits) o.hands[t] = m.kits[t].crew; return o; }
-    this.vox.bake(P, { ground: 'vwg'.includes(k) }); for (const t in o.kitG) this.vox.bake([{ g: o.kitG[t] }]); return o;
+    this.vox.bake(P, { ground: 'vwg'.includes(k) }); for (const t in o.kitG) this.vox.bake([{ g: o.kitG[t] }]); if ('vgm'.includes(k)) for (const p of P) this.pool.ready(p.g); return o;
   },
   // every model two nations can field, so nothing has to be built in the middle of a fight
   async prepare(nats, step, a, b) {
@@ -42,6 +43,11 @@ export const Field = {
     const M = this.model(key), root = new THREE.Group(), mat = this.paint({ camo: key[0] === 'v' || key === 'g:pak:de' ? NATIONS[nat].paint.camo : 0, ...(key[0] === 's' ? shipLook(key.slice(2)) : {}), ...o }), add = (g, m = mat) => { const q = new THREE.Mesh(g, m); q.castShadow = m === mat; q.receiveShadow = true; return q; }, mark = l => l?.length ? add(M.mg[NATIONS[nat].paint.mark + (l === M.tm)] ||= marks(l, NATIONS[nat].paint.mark), this.mmat) : null;
     const v = { root, mat, U: mat.userData.u, M, hull: add(M.hullG) }; root.add(v.hull); if (M.detG) { root.add(v.det = add(M.detG), v.fin = add(M.finG)); v.fin.castShadow = false; } const h = mark(M.hm); if (h) root.add(h); if (M.turG) { v.tur = new THREE.Group(); v.tur.position.set(M.tx || 0, M.ty, M.tz || 0); v.tur.add(add(M.turG)); const t = mark(M.tm); if (t) v.tur.add(t); root.add(v.tur); }
     if (M.kitG) v.guns = M.main.map(t => { const q = add(M.kitG[t.id]); q.position.set(t.x, t.y, t.z); q.rotation.y = t.a; root.add(q); return { m: q, t, a: t.a, k: 0 }; }); return v;
+  },
+  // the same thing for vehicles and guns on the battlefield: only a skeleton, drawn together with all others of its kind
+  many(key, nat, id) {
+    const M = this.model(key), P = NATIONS[nat].paint, root = new THREE.Group(), v = { root, M, parts: [{ g: M.hullG, at: root }], U: { uRoll: { value: new THREE.Vector2() }, uBurn: { value: 0 }, uHeat: { value: 0 }, uDust: { value: .55 }, uCamo: { value: key[0] === 'v' || key === 'g:pak:de' ? P.camo : 0 }, uCam2: { value: this.vmat.userData.u.uCam2.value }, va: [id * .3819 % 1, id * .7241 % 1] } }, mark = (l, t, at) => { if (l?.length) v.parts.push({ g: M.mg[P.mark + t] ||= marks(l, P.mark), at, mark: 1 }); };
+    mark(M.hm, false, root); if (M.turG) { v.tur = new THREE.Group(); v.tur.position.set(M.tx || 0, M.ty, M.tz || 0); root.add(v.tur); v.parts.push({ g: M.turG, at: v.tur }); mark(M.tm, true, v.tur); } return v;
   },
   // seat real soldiers in a vehicle: `up` is how far a man in a hatch stands out of it (0 = down inside)
   crewIn(v, nat, id, up = 1, t = this.time) {
@@ -64,7 +70,7 @@ export const Field = {
   },
   // one tiny copy of every material, so the first shot of a battle does not wait for the compiler
   primer(w) {
-    const g = new THREE.Group(), t = new THREE.BufferGeometry(), k = new Kit(); k.add([0, 0, 0, .01, 0, 0, 0, 0, .01], {}); const kg = k.build(true); g.position.set(0, -60, 0); const a = this.paint({}); g.add(new THREE.Mesh(kg, a)); const i = new THREE.InstancedMesh(kg, this.lmat, 1); i.setMatrixAt(0, new THREE.Matrix4()); g.add(i, this.flag(0, 0, 0, 0)); const q = new THREE.PlaneGeometry(.01, .01); g.add(new THREE.Mesh(q, this.mmat)); g.traverse(o => { o.frustumCulled = false; }); t.dispose(); w.add(g);
+    const g = new THREE.Group(), t = new THREE.BufferGeometry(), k = new Kit(); k.add([0, 0, 0, .01, 0, 0, 0, 0, .01], {}); const kg = k.build(true); g.position.set(0, -60, 0); const a = this.paint({}); g.add(new THREE.Mesh(kg, a)); const ig = kg.clone(); for (const [n, w] of [['iQ', 4], ['iK', 4], ['iC', 3]]) ig.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(w), w)); const im = new THREE.InstancedMesh(ig, this.pmat, 1); im.setMatrixAt(0, new THREE.Matrix4()); g.add(im); const i = new THREE.InstancedMesh(kg, this.lmat, 1); i.setMatrixAt(0, new THREE.Matrix4()); g.add(i, this.flag(0, 0, 0, 0)); const q = new THREE.PlaneGeometry(.01, .01); g.add(new THREE.Mesh(q, this.mmat)); g.traverse(o => { o.frustumCulled = false; }); t.dispose(); w.add(g);
   },
 
   // ---------------------------------------------------------------- trenches, wire and mines

@@ -35,7 +35,7 @@ async function home() {
 async function battle(o) { if (busy) return; state = 'play'; $('start').hidden = true; for (const k of ['help', 'fx', 'credits']) $(k).hidden = true; await start(o); if (!o.spectate && !o.link && store.taught !== 2) hud.tasks(true); if (o.spectate) { game.orbit = true; view.rig.td = 80; } game.now = o; }
 async function join(g) { // everyone in the lobby gets the same instructions and builds the same battle
   while (busy) await new Promise(r => setTimeout(r, 100)); const L = menu.lobby, seat = g.s.find(s => s.id === L.room.me), control = [0, 1].map(t => g.s.some(s => s.t === t) ? 'human' : 'ai'); let M;
-  await battle({ side: seat.t ? 1 : 0, level: g.c.level, base: g.c.base, map: g.c.map, nats: g.n.map(n => NATIONS[n] ? n : 'us'), seed: g.seed | 0, control, link: (sim, side) => M = new Match(L.room, { ...g, s: g.s.map(s => ({ ...s })) }, sim, side) }); L.begun(M); M.peers(L.last || []); hud.mode();
+  await battle({ side: seat.t ? 1 : 0, level: g.c.level, base: g.c.base, size: g.c.size, map: g.c.map, nats: g.n.map(n => NATIONS[n] ? n : 'us'), seed: g.seed | 0, control, link: (sim, side) => M = new Match(L.room, { ...g, s: g.s.map(s => ({ ...s })) }, sim, side) }); L.begun(M); M.peers(L.last || []); hud.mode();
   M.onpause = (p, nm) => { hud.feed(`${nm} ${p ? 'paused' : 'resumed'} the battle`); hud.paused(); }; M.ondrop = (nm, ai) => hud.feed(`${nm} has left${ai ? '. The computer takes over' : ''}`, undefined, undefined, 'warn'); M.onalone = () => hud.feed('You lost touch with the others. The computer plays on for them', undefined, undefined, 'warn'); M.onsplit = () => hud.feed('The players no longer see the same battle. Start a new one', undefined, undefined, 'bad');
 }
 

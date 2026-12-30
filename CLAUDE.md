@@ -819,6 +819,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Check a claim about how another product was made against its own page (store listing, patch notes) before stating it as fact; a press line that Defilade's smoke came from Unreal Engine was repeated and was wrong.
 - Interface symbols must be solid, recognisable shapes in one style, checked at the size they have on screen; thin generic line icons were corrected as looking cheap.
 - Before calling a platform API from page code, read its full type definitions and test against a stand-in that follows them; do not infer callback shapes from the summary.
+- After rule changes in a game, rerun the balance test on every map before calling it done; new features tipped one map from even to 11 of 12 wins for one side and it was only caught at the end.
+- Test a setting that rebuilds the scene by changing it twice in a row in the middle of a battle, and look at everything on the field afterwards; the houses vanished on the second change.
+- Before mixing methods into a class, check that no name is already used there; a clash silently replaced the path-finding check.
 
 ## Additional Resources
 

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunken Lane</title>
+<meta name="claude:search" content="Sunken Lane is a real-time strategy game set in Normandy in June 1944. You command infantry, guns and tanks across a river valley of hedgerows, farms and a stone village, zooming from a single rifleman to the whole front. Built in three.js, with cover, suppression, line of sight, hull-down tanks, deformable ground, smoke and collapsing houses, and twelve graphics effects you can switch on and off while you play. A WW2 RTS, war game, tactics game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15180f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Stardos+Stencil:wght@700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }</script>
+</head>
+<body class="boot">
+<div id="stage"></div>
+<canvas id="over" tabindex="-1" aria-label="Battlefield"></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <div class="side" id="s0"><b>400</b><span>Allied</span><i><u></u></i></div>
+    <div id="mid"><div id="objs"></div><time id="clock">0:00</time></div>
+    <div class="side r" id="s1"><b>400</b><span>Axis</span><i><u></u></i></div>
+  </header>
+  <div id="tools">
+    <button id="bPause" title="Pause (Space)" aria-label="Pause"></button>
+    <button id="bSpeed" title="Game speed" aria-label="Game speed">1×</button>
+    <button id="bFx" title="Graphics effects" aria-label="Graphics effects"></button>
+    <button id="bHelp" title="How to play" aria-label="How to play"></button>
+    <button id="bMenu" title="Menu (Esc)" aria-label="Menu"></button>
+  </div>
+  <ul id="feed" aria-live="polite"></ul>
+  <div id="tasks" hidden></div>
+  <div id="hint" hidden></div>
+  <section id="mapbox"><canvas id="mini" aria-label="Map of the front"></canvas>
+    <div><button id="bZoom" title="Whole front (Z)">Whole front</button><button id="bLos" title="Show what can be seen from a spot (L)">Line of sight</button></div></section>
+  <nav id="tabs"><button data-p="sel" class="on">Orders</button><button data-p="deck">Reinforce</button><button data-p="ops">Support</button><span class="sup"></span></nav>
+  <section id="sel" class="panel on"></section>
+  <section id="buy"><div id="bank"><b id="supply">420</b><span id="income"></span><span id="caps"></span></div>
+    <div id="deck" class="panel"></div><div id="ops" class="panel"></div></section>
+</div>
+
+<main id="start" hidden>
+  <h1>Sunken Lane</h1>
+  <p class="lead">Normandy, June 1944. One river, three crossings. Hold more of the valley than the enemy and their will to fight drains away.</p>
+  <form id="setup">
+    <fieldset><legend>Command</legend><label><input type="radio" name="side" id="sideA" value="0" checked><span>Allied</span></label><label><input type="radio" name="side" id="sideB" value="1"><span>Axis</span></label></fieldset>
+    <fieldset><legend>Enemy</legend><label><input type="radio" name="level" id="lv0" value="0"><span>Green</span></label><label><input type="radio" name="level" id="lv1" value="1" checked><span>Regular</span></label><label><input type="radio" name="level" id="lv2" value="2"><span>Veteran</span></label></fieldset>
+    <fieldset><legend>Graphics</legend><label><input type="radio" name="gfx" id="g0" value="low"><span>Low</span></label><label><input type="radio" name="gfx" id="g1" value="medium"><span>Medium</span></label><label><input type="radio" name="gfx" id="g2" value="high"><span>High</span></label></fieldset>
+    <button id="go" type="submit">Take command</button>
+    <div class="links"><button type="button" id="watch">Watch the battle</button><button type="button" id="how">How to play</button><button type="button" id="efx">Effects</button></div>
+  </form>
+</main>
+
+<aside id="fx" class="sheet" hidden><header><h2>Effects</h2><button class="x" aria-label="Close"></button></header><p>Each one switches while the battle runs.</p><div id="fxlist"></div><div class="row"><button id="fxAll">All on</button><button id="fxNone">All off</button></div><label class="vol">Sound <input type="range" id="vol" min="0" max="100" value="70"></label></aside>
+<aside id="help" class="sheet" hidden></aside>
+<div id="menu" class="card" hidden></div>
+<div id="load"><h1>Sunken Lane</h1><p id="ltext">Loading the engine</p><div><i id="lbar"></i></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

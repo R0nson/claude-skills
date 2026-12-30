@@ -1,0 +1,79 @@
+// A small modelling kit: shapes are triangle soups, merged into one mesh with colour, surface layer and animation data per vertex.
+import * as THREE from 'three';
+import { TAU, clamp } from '../util.js';
+import { patch, std, depthMat, layers } from './shared.js';
+
+const quad = (o, a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d), tri = (o, a, b, c) => o.push(...a, ...b, ...c);
+// connect rings of equal length; flat caps at both ends
+export function loft(rings, caps = true, closed = true) {
+  const o = [], n = rings[0].length; for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < (closed ? n : n - 1); i++) { const j = (i + 1) % n; quad(o, rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]); }
+  if (caps) { const cap = (R, f) => { const c = [0, 1, 2].map(k => R.reduce((s, p) => s + p[k], 0) / n); for (let i = 0; i < n; i++) { const j = (i + 1) % n; f ? tri(o, c, R[j], R[i]) : tri(o, c, R[i], R[j]); } }; cap(rings[0], true); cap(rings[rings.length - 1], false); } return o;
+}
+const inset = (P, b) => { const cz = P.reduce((s, p) => s + p[0], 0) / P.length, cy = P.reduce((s, p) => s + p[1], 0) / P.length; return P.map(([z, y]) => { const dz = z - cz, dy = y - cy, l = Math.hypot(dz, dy) || 1, k = Math.max(0, 1 - b * 1.3 / l); return [cz + dz * k, cy + dy * k]; }); };
+// side profile [[z,y]...] (counter-clockwise seen from +x) extruded across x; w may depend on (z,y)
+export function prism(P, w, b = .03) { const W = typeof w === 'function' ? w : () => w / 2, I = inset(P, b), R = (Q, s, d) => Q.map(([z, y], i) => [s * (W(...P[i]) - d), y, z]); return fix(loft([R(I, -1, 0), R(P, -1, b), R(P, 1, b), R(I, 1, 0)])); }
+export function box(w, h, d, b = .02, x = 0, y = 0, z = 0) { return move(prism([[-d / 2, -h / 2], [d / 2, -h / 2], [d / 2, h / 2], [-d / 2, h / 2]], w, Math.min(b, w / 3, h / 3, d / 3)), x, y, z); }
+export function cyl(r0, r1, h, n = 12, axis = 'y', b = 0) { const R = (r, y) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * TAU) * r, y, -Math.sin(i / n * TAU) * r]); let o = fix(loft(b ? [R(r0 - b, -h / 2), R(r0, -h / 2 + b), R(r1, h / 2 - b), R(r1 - b, h / 2)] : [R(r0, -h / 2), R(r1, h / 2)])); if (axis === 'x') o = rot(o, 0, 0, -Math.PI / 2); if (axis === 'z') o = rot(o, Math.PI / 2, 0, 0); return o; }
+export function lathe(P, n = 16) { return fix(loft(P.map(([r, y]) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * TAU) * r, y, -Math.sin(i / n * TAU) * r])), true)); }
+export function ell(rx, ry, rz, n = 12, m = 8) { const o = lathe(Array.from({ length: m + 1 }, (_, i) => { const a = -Math.PI / 2 + i / m * Math.PI; return [Math.max(.001, Math.cos(a)), Math.sin(a)]; }), n); return scale(o, rx, ry, rz); }
+export function limb(a, b, r0, r1, n = 8) { const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = v.length(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()), m = new THREE.Matrix4().compose(new THREE.Vector3(...a), q, new THREE.Vector3(1, 1, 1)); return xf(lathe([[.01, -r0 * .8], [r0 * .7, -r0 * .5], [r0, 0], [r1, L], [r1 * .7, L + r1 * .5], [.01, L + r1 * .8]], n), m); }
+export const xf = (o, m) => { const v = new THREE.Vector3(), r = new Array(o.length); for (let i = 0; i < o.length; i += 3) { v.set(o[i], o[i + 1], o[i + 2]).applyMatrix4(m); r[i] = v.x; r[i + 1] = v.y; r[i + 2] = v.z; } return r; };
+export const move = (o, x, y, z) => { for (let i = 0; i < o.length; i += 3) { o[i] += x; o[i + 1] += y; o[i + 2] += z; } return o; };
+export const scale = (o, x, y, z) => { for (let i = 0; i < o.length; i += 3) { o[i] *= x; o[i + 1] *= y; o[i + 2] *= z; } return x * y * z < 0 ? flipT(o) : o; };
+export const rot = (o, x, y, z) => xf(o, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, 'YXZ')));
+const flipT = o => { for (let i = 0; i < o.length; i += 9) for (let k = 0; k < 3; k++) { const t = o[i + 3 + k]; o[i + 3 + k] = o[i + 6 + k]; o[i + 6 + k] = t; } return o; };
+export const mirror = o => flipT(scale3(o)); const scale3 = o => { const r = o.slice(); for (let i = 0; i < r.length; i += 3) r[i] = -r[i]; return r; };
+function fix(o) { let v = 0; for (let i = 0; i < o.length; i += 9) { const [ax, ay, az, bx, by, bz, cx, cy, cz] = o.slice(i, i + 9); v += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx); } return v < 0 ? flipT(o) : o; } // make winding face outward
+
+const cA = new THREE.Color();
+export class Kit {
+  constructor() { this.P = []; this.N = []; this.C = []; this.S = []; this.K = []; this.V = []; }
+  // o: c colour, l layer, k tile scale, m metal, r rough, crease degrees, f animation flag, p pivot/tangent (or function)
+  add(tris, { c = '#777', l = 'metal', k = .5, m = 0, r = .7, crease = 38, f = 0, p = null } = {}) {
+    if (Array.isArray(tris[0])) { for (const t of tris) this.add(t, { c, l, k, m, r, crease, f, p }); return this; }
+    const n = tris.length / 3, cos = Math.cos(crease * Math.PI / 180), F = new Float32Array(n * 3), map = new Map(), key = new Array(n);
+    for (let i = 0; i < n; i += 3) { const q = i * 3, ux = tris[q + 3] - tris[q], uy = tris[q + 4] - tris[q + 1], uz = tris[q + 5] - tris[q + 2], vx = tris[q + 6] - tris[q], vy = tris[q + 7] - tris[q + 1], vz = tris[q + 8] - tris[q + 2]; const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (let k2 = 0; k2 < 3; k2++) { const w = i + k2; F[w * 3] = x; F[w * 3 + 1] = y; F[w * 3 + 2] = z; const s = Math.round(tris[w * 3] * 1500) + ',' + Math.round(tris[w * 3 + 1] * 1500) + ',' + Math.round(tris[w * 3 + 2] * 1500); key[w] = s; let a = map.get(s); a ? a.push(w) : map.set(s, [w]); } }
+    cA.set(c); const L = layers[l]; for (let i = 0; i < n; i++) {
+      const ax = F[i * 3], ay = F[i * 3 + 1], az = F[i * 3 + 2], al = Math.hypot(ax, ay, az); if (al < 1e-10) { /* sliver */ } let x = 0, y = 0, z = 0; for (const j of map.get(key[i])) { const bx = F[j * 3], by = F[j * 3 + 1], bz = F[j * 3 + 2], bl = Math.hypot(bx, by, bz); if (bl > 1e-10 && (j === i || (ax * bx + ay * by + az * bz) / (al * bl || 1) > cos)) { x += bx; y += by; z += bz; } } const h = Math.hypot(x, y, z) || 1;
+      this.P.push(tris[i * 3], tris[i * 3 + 1], tris[i * 3 + 2]); this.N.push(x / h, y / h, z / h); this.C.push(cA.r, cA.g, cA.b); this.S.push(L, k, m, r); this.K.push(f); const pv = typeof p === 'function' ? p(tris[i * 3], tris[i * 3 + 1], tris[i * 3 + 2]) : p; this.V.push(...(pv || [0, 0, 0]));
+    } return this;
+  }
+  build(anim = true) {
+    const n = this.P.length / 3, map = new Map(), idx = new Array(n), keep = []; const { P, N, C, S, K, V } = this;
+    for (let i = 0; i < n; i++) { const s = `${(P[i * 3] * 2000) | 0},${(P[i * 3 + 1] * 2000) | 0},${(P[i * 3 + 2] * 2000) | 0},${(N[i * 3] * 60) | 0},${(N[i * 3 + 1] * 60) | 0},${(N[i * 3 + 2] * 60) | 0},${(C[i * 3] * 255) | 0},${(C[i * 3 + 1] * 255) | 0},${S[i * 4]},${K[i]}`; let j = map.get(s); if (j === undefined) { j = keep.length; map.set(s, j); keep.push(i); } idx[i] = j; }
+    const g = new THREE.BufferGeometry(), A = (src, w) => { const a = new Float32Array(keep.length * w); keep.forEach((i, j) => { for (let k = 0; k < w; k++) a[j * w + k] = src[i * w + k]; }); return new THREE.BufferAttribute(a, w); };
+    g.setAttribute('position', A(P, 3)); g.setAttribute('normal', A(N, 3)); g.setAttribute('color', A(C, 3)); g.setAttribute('aS', A(S, 4)); if (anim) { g.setAttribute('aK', A(K, 1)); g.setAttribute('aV', A(V, 3)); } g.setIndex(idx); g.computeBoundingSphere(); return g;
+  }
+}
+
+// Shared look for everything built with the kit: object-space surface detail, relief, dust and burning.
+const KV = `attribute vec4 aS; attribute float aK; attribute vec3 aV; uniform vec2 uRoll; varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK;
+void gear(inout vec3 p,inout vec3 n){ if(aK<.5)return; float r=p.x>0.?uRoll.x:uRoll.y; if(aK<1.5){float a=r/max(aV.x,.05),c=cos(a),s=sin(a);vec2 q=p.yz-aV.yz;p.yz=aV.yz+vec2(c*q.x-s*q.y,s*q.x+c*q.y);n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);} else if(aK<2.5){p+=aV*fract(r/.17)*.17;} }`;
+const KVN = `#ifdef KIT_GEAR
+ vec3 kp=position,kn=objectNormal; gear(kp,kn); objectNormal=kn;
+#endif
+ vON=normal; vOP=position; vS=aS; vKK=aK; mat3 nm3=normalMatrix;
+#ifdef USE_INSTANCING
+ nm3=normalMatrix*mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz));
+ vOP+=vec3(fract(instanceMatrix[3].x*.37),0.,fract(instanceMatrix[3].z*.41))*7.;
+#endif
+ vNM=nm3;`;
+export function kitMat({ gear = false, uniforms = {}, camo = 0, extra = '', side, defines = '', vpos = '', vpars = '', light = '', vnor = KVN, color2 = '' } = {}) {
+  const U = { uRoll: { value: new THREE.Vector2() }, uBurn: { value: 0 }, uDust: { value: gear ? .55 : 0 }, uCamo: { value: camo }, uHeat: { value: 0 }, ...uniforms };
+  const m = std({ vertexColors: true, side: side ?? THREE.FrontSide }); m.userData.u = U;
+  patch(m, {
+    uniforms: U, defines: (gear ? '#define KIT_GEAR\n' : '') + defines, vpars: KV + vpars, vnor, vpos: (gear ? 'transformed=kp;' : '') + vpos,
+    fpars: `varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK; uniform float uBurn,uDust,uCamo,uHeat; vec4 kS; vec3 kN;
+`, color: `{ vec2 uv;vec3 t,b; vec3 on=normalize(vON); axisUV(vOP,on,uv,t,b); float L=floor(vS.x+.5); kS=texture(tSurf,vec3(uv*vS.y,L)); vec3 nm=texture(tSurfN,vec3(uv*vS.y,L)).xyz; vec2 d=(nm.xy*2.-1.)*uNrm; kN=normalize(on+t*d.x+b*d.y);
+ vec3 c=diffuseColor.rgb; vec4 wn=texture2D(tNoise,vOP.xz*.11+vOP.y*.07); vec4 wf=texture2D(tNoise,uv*.63+.37);
+ if(uCamo>.5&&L==7.&&vKK<.5){ vec3 q=vOP+wn.rgb*.7; float c1=smoothstep(.49,.55,texture2D(tNoise,q.zx*.105+q.y*.09).r),c2=smoothstep(.55,.6,texture2D(tNoise,q.xz*.09+q.y*.13+.45).g); c=mix(c,vec3(.105,.115,.048),c1*.85*step(1.,uCamo)); c=mix(c,vec3(.15,.062,.032),c2*.8); }
+ vec3 pc=c*(kS.r*2.); pc*=mix(vec3(1.06,1.,.9),vec3(.93,1.,1.06),kS.a); pc*=.78+wn.g*.44;
+ if(L==7.){ float chip=smoothstep(.63,.75,wf.g+wn.b*.16)*step(vKK,1.5); pc=mix(pc,vec3(.10,.062,.038),chip*.6); float streak=smoothstep(.5,.85,texture2D(tNoise,vec2(uv.x*.9,uv.y*.09)).g)*(1.-abs(on.y)); pc=mix(pc,pc*vec3(.62,.52,.42),streak*.55); }
+ float low=smoothstep(1.55,.25,vOP.y+wn.r*.7-.3)*uDust; float topd=smoothstep(.6,1.,on.y)*uDust*.35; pc=mix(pc,vec3(.235,.185,.12)*(.7+wf.r*.6),clamp(low*.85+topd*wf.g,0.,.9));
+ pc=mix(pc,vec3(.022,.019,.017)+vec3(.09,.04,.018)*smoothstep(.5,.8,wf.g),uBurn*(.72+.28*wn.r)); c=mix(c,pc,uNoise); diffuseColor.rgb=c; }
+` + color2, surf: `roughnessFactor=vS.w*mix(1.,.55+kS.b*.8,1.); metalnessFactor=vS.z*(1.-uBurn); roughnessFactor=mix(roughnessFactor,.95,max(uBurn,uDust*smoothstep(1.4,.3,vOP.y)*.8));`,
+    normal: 'normal=normalize(vNM*kN)*faceDirection;', light: light + `totalEmissiveRadiance+=vec3(1.6,.36,.05)*uHeat*uBurn*smoothstep(.55,.8,texture2D(tNoise,vOP.xz*.5+vOP.y*.3+uTime*.02).r);` + extra
+  });
+  if (gear) m.userData.depth = () => depthMat({ uniforms: U, vpars: KV.replace('varying vec4 vS; varying vec3 vOP,vON; varying mat3 vNM; varying float vKK;', '').replace('attribute vec4 aS;', ''), vpos: 'vec3 dn=vec3(0.);gear(transformed,dn);' });
+  return m;
+}

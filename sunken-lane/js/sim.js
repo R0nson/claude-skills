@@ -221,9 +221,9 @@ export class Sim {
   lose(t, n) { const s = this.side[t]; s.resolve = Math.max(0, s.resolve - n); if (s.resolve <= 0 && !this.over) { this.over = { win: 1 - t }; this.ev('over', this.over); } }
 
   separate() {
-    const U = this.units; for (let i = 0; i < U.length; i++) { const a = U[i]; if (!a.alive || a.d.bld || foot(a)) continue; for (let j = i + 1; j < U.length; j++) { const b = U[j]; if (!b.alive || b.d.bld || foot(b)) continue; const dx = b.x - a.x, dz = b.z - a.z, r = (a.boat ? 6 : a.d.r) + (b.boat ? 6 : b.d.r), d = Math.sqrt(dx * dx + dz * dz) || .01; if (d < r) { const p = (r - d) / d * .3, wa = a.moving ? 1 : .35, wb = b.moving ? 1 : .35; this.nudge(a, -dx * p * wa - dz * p * .5, -dz * p * wa + dx * p * .5); this.nudge(b, dx * p * wb + dz * p * .5, dz * p * wb - dx * p * .5); } } }
+    const U = this.units; for (let i = 0; i < U.length; i++) { const a = U[i]; if (!a.alive || a.d.bld || foot(a)) continue; for (let j = i + 1; j < U.length; j++) { const b = U[j]; if (!b.alive || b.d.bld || foot(b)) continue; const dx = b.x - a.x, dz = b.z - a.z, r = (a.boat ? 7.5 : a.d.r) + (b.boat ? 7.5 : b.d.r), d = Math.sqrt(dx * dx + dz * dz) || .01; if (d < r) { const p = (r - d) / d * .3, wa = a.moving ? 1 : .35, wb = b.moving ? 1 : .35; this.nudge(a, -dx * p * wa - dz * p * .5, -dz * p * wa + dx * p * .5); this.nudge(b, dx * p * wb + dz * p * .5, dz * p * wb - dx * p * .5); } } }
   }
-  nudge(u, dx, dz) { const m = Math.sqrt(dx * dx + dz * dz), k = m > .14 ? .14 / m : 1, x = u.x + dx * k, z = u.z + dz * k; if (this.costGrid(u)[cellIdx(x, z)]) { u.x = x; u.z = z; } }
+  nudge(u, dx, dz) { const m = Math.sqrt(dx * dx + dz * dz), q = u.boat ? .36 : .14, k = m > q ? q / m : 1, x = u.x + dx * k, z = u.z + dz * k; if (this.costGrid(u)[cellIdx(x, z)]) { u.x = x; u.z = z; } }
 
   follow(u) { // returns [tx, tz, remaining] for the current waypoint or null
     if (!u.path) return null; for (; ;) { const w = u.path[u.pi]; if (!w) return null; const last = u.pi === u.path.length - 1; if (dist(u.x, u.z, w[0], w[1]) < (u.d.ship ? (last ? 7 : 8 + u.d.len * .16) : u.boat ? 4 : last ? .7 : u.men ? 1.6 : 3)) { u.pi++; if (last) return null; continue; } return w; }
@@ -457,14 +457,20 @@ export class Sim {
     }
     u.tgtV = bv; u.tgt = bi;
   }
+  keel(u, h) { const D = this.map.grid.deep, k = u.d.len * .5 + 7; return D[cellIdx(u.x + sin(h) * k, u.z + cos(h) * k)] && D[cellIdx(u.x + sin(h) * k * .6, u.z + cos(h) * k * .6)]; }
+  roomy(u, h) { const D = this.map.grid.deep, k = u.d.len * .46, x = sin(h) * k, z = cos(h) * k; return D[cellIdx(u.x + x, u.z + z)] && D[cellIdx(u.x - x, u.z - z)]; }
   ship(u) {
     const d = u.d, C = this.costGrid(u), o = u.order; if (u.fire > 0) { u.fire -= DT; this.damage(u, 2.2 * DT, null); if (!u.alive) return; } if (o?.k === 'attack' || u.force) this.chase(u);
     const main = WEAPONS[d.w[0]]; let shoot = null; if (o?.k === 'shell') { if (main.kind !== 'naval') this.next(u); else if (dist(u.x, u.z, o.x, o.z) > main.range * .94) { if (!u.moving && !u.want) { const a = atan2(u.x - o.x, u.z - o.z), [x, z] = this.nearestOpen(o.x + sin(a) * main.range * .85, o.z + cos(a) * main.range * .85, u); u.path = this.path(u, x, z); u.pi = 0; u.moving = u.path.length > 0; if (!u.moving) this.next(u); } } else { shoot = o; u.moving = false; } }
     const engaged = (u.tgtV || u.tgt) && this.t - (u.lastEngage ?? -99) < 4; let want = 0, a = u.hd;
     if (u.moving && !u.want) { const w = this.follow(u); if (!w) { if (o?.k !== 'shell') this.next(u); else u.moving = false; } else { a = atan2(w[0] - u.x, w[1] - u.z); const df = Math.abs(angDiff(u.hd, a)), left = dist(u.x, u.z, w[0], w[1]), last = u.pi >= u.path.length - 1; want = d.spd * (this.side[u.team].tech.engines ? 1.12 : 1) * (df > 1.7 ? .42 : df > .8 ? .66 : 1) * (o?.k === 'amove' && engaged && d.icon !== 'tb' ? .55 : 1); if (last) want = Math.min(want, 1.4 + left * .22); } }
-    const k = clamp(u.spd / d.spd * 1.5, .3, 1); if (u.moving) u.hd = turnTo(u.hd, a, d.turn * k * DT); else if (u.faceHd != null) u.hd = turnTo(u.hd, u.faceHd, d.turn * .3 * DT);
+    if (u.moving && !d.light && !this.keel(u, u.hd)) { // shoal ahead: put the helm over, and back off if the bow is already on it
+      const D = this.map.grid.deep, s = angDiff(u.hd, a) < 0 ? -1 : 1, at = f => D[cellIdx(u.x + sin(u.hd) * d.len * f, u.z + cos(u.hd) * d.len * f)]; if (!this.keel(u, a)) for (const f of [.5, 1, 1.5, 2, 2.5, -.5, -1, -1.5]) if (this.keel(u, u.hd + f * s)) { a = u.hd + f * s; break; }
+      want = Math.min(want, d.spd * .3); if (!at(.5) && at(-.55)) want = -1.6;
+    }
+    const k = clamp(u.spd / d.spd * 1.5, .3, 1); if (u.moving) u.hd = turnTo(u.hd, a, d.turn * k * DT); else if (u.faceHd != null) { const h = turnTo(u.hd, u.faceHd, d.turn * .3 * DT); if (d.light || this.roomy(u, h) || !this.roomy(u, u.hd)) u.hd = h; }
     u.spd += clamp(want - u.spd, -d.acc * .6 * DT, d.acc * DT); const nx = u.x + sin(u.hd) * u.spd * DT, nz = u.z + cos(u.hd) * u.spd * DT, bow = cellIdx(u.x + sin(u.hd) * d.len * .42, u.z + cos(u.hd) * d.len * .42);
-    if (!this.map.grid.boat[bow] && u.spd > 1.2) u.spd *= .94;
+    if (!(d.light ? this.map.grid.boat : this.map.grid.deep)[bow] && u.spd > 1.2) u.spd *= .94;
     if (C[cellIdx(nx, nz)]) { u.x = nx; u.z = nz; u.stuck = Math.max(0, u.stuck - DT * .5); } else { u.spd *= .8; const sx = u.x + sin(a) * DT, sz = u.z + cos(a) * DT; if (C[cellIdx(sx, sz)] || !C[cellIdx(u.x, u.z)]) { u.x = sx; u.z = sz; } u.stuck += DT; if (u.stuck > 3 && u.moving && !u.want) { u.stuck = 0; const e = u.path[u.path.length - 1]; if (dist(u.x, u.z, e[0], e[1]) < 45) this.next(u); else { this.pathQ.push(u); u.want = true; } } }
     u.still = u.spd > .3 ? 0 : u.still + DT; this.heal(u);
     // gunnery: the main battery needs a broadside to bring every turret to bear

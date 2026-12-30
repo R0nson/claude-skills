@@ -286,18 +286,20 @@ export const cellIdx = (x, z) => cellOf(z) * GN + cellOf(x);
 export const cellPos = i => i * GC - HALF + GC / 2;
 function buildGrid(m) {
   const n = GN * GN, F = () => new Float32Array(n), D = m.def, V = D.village, G = m.grid = { inf: F(), light: F(), tank: F(), block: F(), cover: new Uint8Array(n), kind: new Uint8Array(n), gh: F(), water: new Uint8Array(n) };
-  if (D.sea) { G.boat = F(); G.ship = F(); }
+  if (D.sea) { G.boat = F(); G.ship = F(); G.deep = new Uint8Array(n); }
   // kind: 1 hedge, 2 wood, 3 building, 4 wall, 5 crop, 6 rubble
   for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
     const x = cellPos(i), z = cellPos(j), q = j * GN + i, rd = m.roadD(x, z), sh = shore(x, z); let c = rd < .3 ? .62 : 1, t = c, l = rd < .3 ? .6 : 1.25; G.gh[q] = m.ground(x, z);
     if (onBridge(x, z)) { c = t = l = .8; }
     else if (D.river && sh < 1.5) { G.water[q] = 1; c = t = l = Math.min(...D.fords.map(f => Math.abs(x - f))) < 9 ? 1.3 : 0; }
-    else if (D.sea) { const h = m.hAt(x, z); if (h < -.1) { G.water[q] = 1; if (h < -.75) { c = t = l = 0; G.boat[q] = sh > -9 ? 1.6 : 1; if (sh < -13) G.ship[q] = sh > -24 ? 3.2 : 1; } else c = t = l = 1.5; } }
+    else if (D.sea) { const h = m.hAt(x, z); if (h < -.1) { G.water[q] = 1; if (h < -.75) { c = t = l = 0; G.boat[q] = sh > -9 ? 1.6 : 1; if (h < -1.6) G.deep[q] = 1; } else c = t = l = 1.5; } }
     if (D.sea && c) { const s = Math.max(Math.abs(m.hAt(x + 2, z) - m.hAt(x - 2, z)), Math.abs(m.hAt(x, z + 2) - m.hAt(x, z - 2))) / 4; if (s > .3) { c *= 1 + (s - .3) * 2.6; if (s > .43) t = l = 0; if (s > 1.25) c = 0; } }
     const p = parcel(x, z); if (c && p.type === 0 && p.edge > 1.5 && rd > 2 && !G.water[q] && !m.camp(x, z) && !(V && Math.abs(x) < V[0] + 2 && Math.abs(z) < V[1] + 2) && (!D.sea || sh > (D.kind === 'beach' ? 112 : 30))) { G.kind[q] = 5; G.cover[q] = 1; c = Math.max(c, 1.15); }
     if (i < 1 || j < 1 || i > GN - 2 || j > GN - 2) { c = t = l = 0; if (D.sea) G.boat[q] = G.ship[q] = 0; }
     G.inf[q] = c; G.tank[q] = t; G.light[q] = l;
   }
+  // big ships need water under the whole hull: keep them 16 m off any shoal, and make the next 18 m dear
+  if (D.sea) { G.ship.fill(1); for (const [R, v] of [[34, 3], [16, 0]]) { const r = Math.ceil(R / GC); for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const q = j * GN + i; if (G.deep[q] || !(G.deep[q - 1] || G.deep[q + 1] || G.deep[q - GN] || G.deep[q + GN])) { if (!G.deep[q] && !v) G.ship[q] = 0; continue; } for (let y = Math.max(0, j - r); y <= Math.min(GN - 1, j + r); y++) for (let x = Math.max(0, i - r); x <= Math.min(GN - 1, i + r); x++) if (((x - i) ** 2 + (y - j) ** 2) * GC * GC <= R * R) G.ship[y * GN + x] = v; } } for (let q = 0; q < n; q++) if (!G.boat[q]) G.ship[q] = 0; }
   const mark = (o, kind, block, cover, inf, tank, light) => { const q = cellIdx(o.x, o.z); if (!G.inf[q] && kind !== 3) return; if (block > G.block[q]) { G.block[q] = block; G.kind[q] = kind; } G.cover[q] = Math.max(G.cover[q], cover); G.inf[q] = Math.max(G.inf[q], inf); if (tank && G.tank[q]) G.tank[q] = Math.max(G.tank[q], tank); else G.tank[q] = 0; if (light && G.light[q]) G.light[q] = Math.max(G.light[q], light); else G.light[q] = 0; (m.cellObj[q] ||= []).push(o); o.cell = q; };
   m.cellObj = {};
   for (const h of m.hedges) { h.k = 'hedge'; mark(h, 1, 2.7, 2, 1.9, 3.2, 0); }

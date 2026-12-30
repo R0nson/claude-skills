@@ -41,8 +41,13 @@ export async function makeTerrain(scene, renderer, map, q, progress) {
  vec4 nz=texture2D(tNoise,p/37.),nl=texture2D(tNoise,p/210.+.3); vec2 q=mat2(.8,.6,-.6,.8)*p;
  // two rotated samples of each material, swapped by noise, so that no tile repeats visibly
  float sw=smoothstep(.40,.60,texture2D(tNoise,p/17.+.71).g);
+#ifdef FAST
+ #define TX(s,L,k) texture(s,vec3(p/(k),L))
+ #define TN(L,k) texture(tSurfN,vec3(p/(k),L))
+#else
  #define TX(s,L,k) mix(texture(s,vec3(p/(k),L)),texture(s,vec3(q/((k)*1.13)+.37,L)),sw)
  #define TN(L,k) mix(texture(tSurfN,vec3(p/(k),L)),nrot(texture(tSurfN,vec3(q/((k)*1.13)+.37,L))),sw)
+#endif
  float an=al.a*3.14159265; vec2 fd=vec2(cos(an),sin(an)); float ph=dot(p,fd)*5.2+nz.r*1.6,fur=sin(ph); float wet=smoothstep(1.35,.1,vWP.y+nz.g*.5-.25);
  float till=mk.g*(1.-mk.r), scorch=st.r, churn=clamp(st.g*1.15,0.,1.); float sand=clamp(1.-mk.a-mk.r-mk.g-mk.b*1.4,0.,1.);
  vec4 g1=TX(tSurf,0.,2.6),d1=TX(tSurf,22.,3.4),s1=TX(tSurf,1.,3.2),b1=TX(tSurf,19.,2.9),r1=TX(tSurf,2.,3.1); vec4 gn=TN(0.,2.6),dn2=TN(22.,3.4),sn=TN(1.,3.2),bn=TN(19.,2.9),rn=TN(2.,3.1);

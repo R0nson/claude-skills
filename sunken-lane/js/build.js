@@ -35,7 +35,7 @@ export const Build = {
     if (d.group === 'base' && !this.units.some(u => u.alive && u.d.bld && u.team === t && u.d.group !== 'def' && u.prog >= 1 && dist(u.x, u.z, x, z) < (u.d.key === 'hq' ? 105 : u.d.key === 'fleet' ? 0 : 55)) && !this.obj.some(o => o.own === t && !o.contested && dist(o.x, o.z, x, z) < o.r + 45)) return 'far';
     return null;
   },
-  slip(x, z, rot) { const G = this.map.grid; for (let r = 24; r < 90; r += 4) { const q = cellIdx(x + sin(rot) * r, z + cos(rot) * r); if (Math.abs(x + sin(rot) * r) > HALF - 12 || Math.abs(z + cos(rot) * r) > HALF - 12) return null; if (G.ship[q] === 1) return [x + sin(rot) * r, z + cos(rot) * r]; } return null; },
+  slip(x, z, rot) { const G = this.map.grid; for (let r = 24; r < 90; r += 4) { const q = cellIdx(x + sin(rot) * r, z + cos(rot) * r); if (Math.abs(x + sin(rot) * r) > HALF - 12 || Math.abs(z + cos(rot) * r) > HALF - 12) return null; if (r >= 30 && G.ship[q]) return [x + sin(rot) * r, z + cos(rot) * r]; } return null; },
   seaward(x, z) { return atan2(shore(x - 5, z) - shore(x + 5, z), shore(x, z - 5) - shore(x, z + 5)); }, // heading towards open water
 
   // A free spot for a building near (x, z): used by the computer player and for bases that start complete.

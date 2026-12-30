@@ -1,11 +1,11 @@
 // The parts of the picture that belong to nations, ships and construction. Mixed into View.
 import * as THREE from 'three';
 import { G, std, patch, depthMat } from './shared.js';
-import { Kit, kitMat, lathe, limb, scale } from './kit.js';
+import { Kit, kitMat, box, cyl, rot, lathe, limb, scale } from './kit.js';
 import { MODELS, gunModel, mortarModel, mgModel, marks } from './vehicles.js';
 import { gun, maxim } from './armour.js';
 import { planeModel, planeLook } from './planes.js';
-import { shipModel, transport, craftModel } from './ships.js';
+import { shipModel, shipLook, transport, craftModel } from './ships.js';
 import { workModel, scaffold, rubble, flagPole, PIECE } from './works.js';
 import { frame } from './soldiers.js';
 import { T as TH } from './theme.js';
@@ -37,13 +37,13 @@ export const Field = {
   },
   paint(o = {}) { const b = this.vmat, m = std({ vertexColors: true }), U = {}; for (const k in b.userData.u) { const v = b.userData.u[k].value; U[k] = { value: v?.clone ? v.clone() : v }; } U.uCamo.value = o.camo || 0; if (o.dust !== undefined) U.uDust.value = o.dust; if (o.c2) U.uCam2.value.setRGB(...o.c2); m.onBeforeCompile = s => { b.onBeforeCompile(s); Object.assign(s.uniforms, U); }; m.customProgramCacheKey = b.customProgramCacheKey; m.userData = { u: U }; return m; },
   mesh(key, nat, o = {}) {
-    const M = this.model(key), root = new THREE.Group(), mat = this.paint({ camo: key[0] === 'v' || key === 'g:pak:de' ? NATIONS[nat].paint.camo : 0, ...o }), add = (g, m = mat) => { const q = new THREE.Mesh(g, m); q.castShadow = m === mat; q.receiveShadow = true; return q; }, mark = l => l?.length ? add(M.mg[NATIONS[nat].paint.mark + (l === M.tm)] ||= marks(l, NATIONS[nat].paint.mark), this.mmat) : null;
+    const M = this.model(key), root = new THREE.Group(), mat = this.paint({ camo: key[0] === 'v' || key === 'g:pak:de' ? NATIONS[nat].paint.camo : 0, ...(key[0] === 's' ? shipLook(key.slice(2)) : {}), ...o }), add = (g, m = mat) => { const q = new THREE.Mesh(g, m); q.castShadow = m === mat; q.receiveShadow = true; return q; }, mark = l => l?.length ? add(M.mg[NATIONS[nat].paint.mark + (l === M.tm)] ||= marks(l, NATIONS[nat].paint.mark), this.mmat) : null;
     const v = { root, mat, U: mat.userData.u, M, hull: add(M.hullG) }; root.add(v.hull); const h = mark(M.hm); if (h) root.add(h); if (M.turG) { v.tur = new THREE.Group(); v.tur.position.set(M.tx || 0, M.ty, M.tz || 0); v.tur.add(add(M.turG)); const t = mark(M.tm); if (t) v.tur.add(t); root.add(v.tur); }
     if (M.kitG) v.guns = M.main.map(t => { const q = add(M.kitG[t.id]); q.position.set(t.x, t.y, t.z); q.rotation.y = t.a; root.add(q); return { m: q, t, a: t.a, k: 0 }; }); return v;
   },
   // seat real soldiers in a vehicle: `up` is how far a man in a hatch stands out of it (0 = down inside)
   crewIn(v, nat, id, up = 1, t = this.time) {
-    const e = v.root.rotation, p = v.root.position, seat = (L, rx, ry, rz, at) => { for (let i = 0; i < L.length; i++) { const [x, y, z, k] = L[i], n = id * 7 + i * 3, s = (n * .381) % 1; if (k === 'hatch' && up < .04) continue; const w = at(x, k === 'hatch' ? y - (1 - up) * 1.1 : y, z); this.man('b_' + nat, k === 'sit' && i % 2 ? 'bolt' : null, w.x, w.y, w.z, ry, frame(k, t * (.75 + s * .4) + n), 0, 0, s, rx, rz); } };
+    const e = v.root.rotation, p = v.root.position, seat = (L, rx, ry, rz, at) => { for (let i = 0; i < L.length; i++) { const [x, y, z, k] = L[i], n = id * 7 + i * 3, s = (n * .381) % 1; if (k === 'hatch' && up < .04) continue; const w = at(x, k === 'hatch' ? y - (1 - up) * 1.1 : y, z); this.man('b_' + nat, k === 'sit' && i % 2 ? 'bolt' : null, w.x, w.y, w.z, ry + (v.M.ms && k !== 'mount' ? s * 6.3 : 0), frame(k, t * (.75 + s * .4) + n), 0, 0, s, rx, rz, v.M.ms || 1); } };
     if (v.M.men) { v.root.updateMatrixWorld(); seat(v.M.men, e.x, e.y, e.z, (x, y, z) => v.root.localToWorld(W3.set(x, y, z))); }
     if (v.M.tmen && v.tur) { v.tur.updateWorldMatrix(true, false); EU.setFromRotationMatrix(v.tur.matrixWorld, 'YXZ'); seat(v.M.tmen, EU.x, EU.y, EU.z, (x, y, z) => v.tur.localToWorld(W3.set(x, y, z))); }
   },
@@ -84,6 +84,7 @@ export const Field = {
       else if (v.flag) v.flag.userData.wind.rotation.y = this.wind - v.hd;
       if (v.tur) { v.kick = (v.kick || 0) * Math.exp(-dt * 6); v.tur.rotation.y = v.M.spin ? t * v.M.spin : angDiff(u.hd, u.pth + angDiff(u.pth, u.th) * al); if (!v.M.spin) v.tur.position.z = (v.M.tz || 0) - v.kick * .18; }
       const hurt = 1 - u.hp / u.maxhp; v.U.uBurn.value = lerp(v.U.uBurn.value, up < 1 ? 0 : clamp(hurt * .85 - .12, 0, .7), Math.min(1, dt)); if (near) { if (up >= 1 && hurt > .45 && R() < dt * 16 * hurt) { const x = b.x + (R() - .5) * b.w * .6, z = b.z + (R() - .5) * b.d * .6, y = (u.afloat ? 5 : b.y) + b.h * (.5 + R() * .4); this.parts.add(0, x, y, z, 0, 2.4 + R(), 0, 4 + R() * 3, .8, 3.4, .1, .095, .09, .5, { drag: .3 }); if (hurt > .65 && R() < .6) this.parts.add(1, x, y, z, 0, 2, 0, .9, .5, 1.3, .1, .09, .08, .85, { heat: 1.25, drag: .5 }); } if (up >= 1 && v.M.stacks && (u.line.length || u.afloat) && R() < dt * 5) { const s = v.M.stacks[(R() * v.M.stacks.length) | 0], p = v.root.localToWorld(new V3(...s)); this.parts.add(0, p.x, p.y, p.z, 0, 1.8, 0, 5, .5, 2.8, .3, .29, .28, .3, { drag: .4 }); } if (u.afloat && R() < dt * 3) { const p = v.root.localToWorld(new V3(...v.M.fun[0])); this.parts.add(0, p.x, p.y, p.z, 0, 1.6, 0, 6, 1, 4, .2, .19, .18, .25, { drag: .4 }); } }
+      if (u.afloat && v.M.men && near && Math.hypot(u.x - this.troops.eye.x, u.z - this.troops.eye.z) < 220) this.crewIn(v, v.nat, u.id, 1);
       if (v.M.crew && up >= 1 && near) for (const [x, z, h] of v.M.crew) { const p = v.root.localToWorld(new V3(x, 0, z)); this.man('b_' + v.nat, null, p.x, p.y + .05, p.z, u.th + h * .4, frame('crew', t + x * 3), 0, 0, .5 + x * .3); }
     }
     for (const m of this.lineL) m.visible = m.userData.team < 0 || this.all || m.userData.team === this.team;
@@ -108,6 +109,7 @@ export const Field = {
       for (const g of v.guns) { const w = on && gi >= 0 ? th : g.t.a, lim = 2.45, o = clamp(angDiff(g.t.a, w), -lim, lim); g.a += clamp(angDiff(g.a, g.t.a + o), -.8 * dt, .8 * dt); g.k *= Math.exp(-dt * 4); g.m.rotation.y = g.a; g.m.position.set(g.t.x - Math.sin(g.a) * g.k * .35, g.t.y, g.t.z - Math.cos(g.a) * g.k * .35); }
       if (!this.far(x, z)) { if (R() < dt * (d.light ? 3 : 5) * (u.spd > 1 ? 1 : .4)) { const f = v.M.fun[(R() * v.M.fun.length) | 0], p = v.root.localToWorld(new V3(...f)); P.add(0, p.x, p.y, p.z, -Math.sin(hd) * u.spd * .1, d.light ? .5 : 1.5, -Math.cos(hd) * u.spd * .1, d.light ? 1.4 : 5, d.light ? .25 : .7, d.light ? 1.2 : 3.4, .2, .19, .185, .22, { drag: .5 }); } if (u.spd > 5 && R() < dt * 9 * u.spd / d.spd) { const k = R() < .5 ? 1 : -1, bx = x + Math.sin(hd) * d.len * .45 + Math.cos(hd) * k, bz = z + Math.cos(hd) * d.len * .45 - Math.sin(hd) * k; P.add(0, bx, .5, bz, Math.cos(hd) * k * 2.4, 2 + R() * 1.6, -Math.sin(hd) * k * 2.4, .9, .3, 1.4, .78, .81, .82, .4, { g: 7, drag: .8, fl: 0 }); }
         if (u.fire > 0 || hurt > .55) { if (R() < dt * 16) { const f = (R() - .5) * d.len * .5, px = x + Math.sin(hd) * f, pz = z + Math.cos(hd) * f, y = v.M.F + 1.4; if (u.fire > 0) P.add(1, px, y, pz, 0, 2.2, 0, .9, .6, 1.6, .1, .09, .08, .85, { heat: 1.25, drag: .5 }); P.add(0, px, y + 1, pz, (R() - .5), 3, (R() - .5), 6, 1, 4.6, .09, .085, .08, .5, { drag: .25 }); } } }
+      if (v.M.men && Math.hypot(x - this.troops.eye.x, z - this.troops.eye.z) < 220) this.crewIn(v, d.nat, u.id, 1);
     }
     for (const [id, v] of this.ships) { const u = sim.units.find(u => u.id === id); if (!u) { this.scene.remove(v.root); this.ships.delete(id); } }
     // landing craft
@@ -147,12 +149,17 @@ export const Field = {
   },
 
   // ---------------------------------------------------------------- aircraft
+  bomb(x, y, z, vy, vz, life, g, size) { // a finned general-purpose bomb, nose following its fall
+    this.bombG ||= (() => { const k = new Kit(), c = '#4b5038'; k.add(rot(lathe([[.01, .78], [.09, .72], [.19, .5], [.23, .2], [.23, -.2], [.16, -.55], [.07, -.8], [.01, -.82]], 16), Math.PI / 2, 0, 0), { c, r: .8 }); k.add(rot(cyl(.232, .232, .05, 16), Math.PI / 2, 0, 0), { c: '#b08a34', r: .8 }); for (let i = 0; i < 4; i++) k.add(rot(box(.02, .26, .42, .004, 0, .2, -.72), 0, 0, i * Math.PI / 2 + .78), { c, r: .8 }); return k.build(true); })();
+    const m = new THREE.Mesh(this.bombG, this.vmat); m.castShadow = true; m.scale.setScalar(size); m.position.set(x, y, z); this.scene.add(m); (this.bombs ||= []).push({ m, vy, vz, g, life });
+  },
   fly(dt) {
+    if (this.bombs?.length) this.bombs = this.bombs.filter(b => { b.life -= dt; b.vy -= b.g * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.m.rotation.set(Math.atan2(-b.vy, Math.abs(b.vz)), b.vz > 0 ? 0 : Math.PI, 0, 'YXZ'); if (b.life > 0) return true; this.scene.remove(b.m); return false; });
     const m = this.map, P = this.parts; for (const p of this.planes) {
       p.t += dt; const e = p.e, big = e.k === 'bombers' || e.k === 'paras', s = (p.t - e.tin) * p.v, r = p.root; if (!p.fall) {
         const low = { strike: 30, recon: 62, bombers: 96, paras: 66 }[e.k], h = low + Math.min(90, (s / 26) ** 2 * (e.k === 'strike' ? 1 : .15)); r.position.set(e.x + Math.sin(s * .004) * 6, Math.max(0, m.hAt(clamp(e.x, -300, 300), clamp(e.z, -300, 300))) + h, e.z + e.dir * s); const sl = e.k === 'strike' ? clamp(s / 26 / 13 * 2, -.7, .7) : 0; r.rotation.set(-sl, e.dir > 0 ? 0 : Math.PI, Math.sin(p.t * .7) * (big ? .04 : .1), 'YXZ');
-        if (e.k === 'strike' && !p.drop && p.t > e.tin - .95 && !e.shot) { p.drop = 1; for (const k of [0, 1]) P.add(4, e.x + k * 3 - 1.5, r.position.y - 1, r.position.z, 0, -4, e.dir * p.v * .9, .95 + k * .28, .5, .5, .06, .06, .05, 1, { g: 20, drag: 0 }); }
-        if (e.k === 'bombers' && !e.shot && p.t > e.tin - 1.5 && (p.n || 0) < 6 && p.t > e.tin - 1.5 + (p.n || 0) * .2) { p.n = (p.n || 0) + 1; P.add(4, r.position.x, r.position.y - 1.6, r.position.z, 0, -28, e.dir * p.v * .6, 1.6, .42, .42, .06, .06, .05, 1, { g: 40, drag: 0 }); }
+        if (e.k === 'strike' && !p.drop && p.t > e.tin - .95 && !e.shot) { p.drop = 1; for (const k of [0, 1]) this.bomb(e.x + k * 3 - 1.5, r.position.y - 1, r.position.z, -4, e.dir * p.v * .9, .95 + k * .28, 20, 1); }
+        if (e.k === 'bombers' && !e.shot && p.t > e.tin - 1.5 && (p.n || 0) < 6 && p.t > e.tin - 1.5 + (p.n || 0) * .2) { p.n = (p.n || 0) + 1; this.bomb(r.position.x + (p.n % 2 ? .5 : -.5), r.position.y - 1.6, r.position.z, -28, e.dir * p.v * .6, 1.6, 40, 1.25); }
         if (e.shot && p.t > 1.2 && R() < dt * 9) { const x = r.position.x + (R() - .5) * 26, y = r.position.y + (R() - .5) * 16, z = r.position.z + (R() - .5) * 30; P.add(3, x, y, z, 0, 0, 0, .1, 3, 4, 1, .7, .4, 1, { heat: 9 }); for (let i = 0; i < 4; i++) P.add(0, x, y, z, (R() - .5) * 5, (R() - .5) * 5, (R() - .5) * 5, 3.5, .8, 3, .07, .07, .07, .75, { drag: 2 }); this.sfx('flak', x, z, .6); }
       } else { const f = p.fall; f.t += dt; f.vy -= 13 * dt; r.position.x += f.vx * dt; r.position.y += f.vy * dt; r.position.z += e.dir * p.v * .92 * dt; r.rotation.x = Math.min(.9, r.rotation.x + dt * .3); r.rotation.z += f.w * dt; p.U.uBurn.value = Math.min(.8, f.t); for (let i = 0; i < 2; i++) { P.add(1, r.position.x, r.position.y, r.position.z - e.dir * R() * 3, 0, 1, 0, .6, .8, 1.8, .1, .09, .08, .9, { heat: 1.3, drag: 1 }); P.add(0, r.position.x, r.position.y, r.position.z - e.dir * R() * 3, 0, .6, 0, 5, 1, 4, .08, .075, .07, .6, { drag: .3 }); } const x = r.position.x, z = r.position.z, g = Math.max(0, m.ground(clamp(x, -319, 319), clamp(z, -319, 319))); if (r.position.y < g + .5) { const wet = shore(x, z) < 0; this.explode(x, z, 8, wet ? { wet: 1 } : {}); if (!wet) { this.fires.push({ x, y: g + .8, z, t: 0, dur: 60, k: 1.2 }); for (let i = 0; i < 16; i++) P.chunk(x, g + 1, z, (R() - .5) * 18, 4 + R() * 10, e.dir * R() * 16, .2 + R() * .5, '#4a4c46'); } this.scene.remove(r); p.done = 1; } }
       if (p.t > e.tin + 9) { this.scene.remove(r); p.done = 1; }

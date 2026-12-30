@@ -817,6 +817,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - When one model type is rebuilt for realism, inspect every other class (ships, light vehicles, scenery) at close zoom in the same pass; the ships were left blocky and the user had to point it out.
 - Look at long surfaces (ship sides, walls, fields) from the side for repeating tiles before moving on; the user saw the ship panels as copied and pasted.
 - Check a claim about how another product was made against its own page (store listing, patch notes) before stating it as fact; a press line that Defilade's smoke came from Unreal Engine was repeated and was wrong.
+- Interface symbols must be solid, recognisable shapes in one style, checked at the size they have on screen; thin generic line icons were corrected as looking cheap.
 - Before calling a platform API from page code, read its full type definitions and test against a stand-in that follows them; do not infer callback shapes from the summary.
 
 ## Additional Resources

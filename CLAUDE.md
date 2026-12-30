@@ -816,6 +816,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - For visual work, compare each model with real reference photos at close zoom before moving on; "good enough from the game camera" was corrected as not realistic enough.
 - When one model type is rebuilt for realism, inspect every other class (ships, light vehicles, scenery) at close zoom in the same pass; the ships were left blocky and the user had to point it out.
 - Look at long surfaces (ship sides, walls, fields) from the side for repeating tiles before moving on; the user saw the ship panels as copied and pasted.
+- Check a claim about how another product was made against its own page (store listing, patch notes) before stating it as fact; a press line that Defilade's smoke came from Unreal Engine was repeated and was wrong.
 - Before calling a platform API from page code, read its full type definitions and test against a stand-in that follows them; do not infer callback shapes from the summary.
 
 ## Additional Resources

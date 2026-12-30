@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sunken Lane</title>
-<meta name="claude:search" content="Sunken Lane is a real-time strategy game set in Normandy in June 1944. You command infantry, guns and tanks across a river valley of hedgerows, farms and a stone village, zooming from a single rifleman to the whole front. Built in three.js, with cover, suppression, line of sight, hull-down tanks, deformable ground, smoke and collapsing houses, and twelve graphics effects you can switch on and off while you play. A WW2 RTS, war game, tactics game.">
+<meta name="claude:search" content="Sunken Lane is an original WW2 real-time strategy game. Pick one of seven nations (United States, Ukraine, Russia, Italy, Germany, Japan, France) and fight on six maps, from hedgerows and steppe to a beach landing, island hopping and fleet battles. Build a base, train troops, research upgrades, dig trenches, call in air strikes. Play a skirmish against the computer or with up to three other people. Built in three.js with twelve graphics effects you can switch while playing. RTS, war game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#15180f">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,9 +17,9 @@
 
 <div id="hud" hidden>
   <header id="top">
-    <div class="side" id="s0"><b>400</b><span>Allied</span><i><u></u></i></div>
+    <div class="side" id="s0"><b>400</b><span></span><i><u></u></i></div>
     <div id="mid"><div id="objs"></div><time id="clock">0:00</time></div>
-    <div class="side r" id="s1"><b>400</b><span>Axis</span><i><u></u></i></div>
+    <div class="side r" id="s1"><b>400</b><span></span><i><u></u></i></div>
   </header>
   <div id="tools">
     <button id="bPause" title="Pause (Space)" aria-label="Pause"></button>
@@ -33,26 +33,28 @@
   <div id="hint" hidden></div>
   <section id="mapbox"><canvas id="mini" aria-label="Map of the front"></canvas>
     <div><button id="bZoom" title="Whole front (Z)">Whole front</button><button id="bLos" title="Show what can be seen from a spot (L)">Line of sight</button></div></section>
-  <nav id="tabs"><button data-p="sel" class="on">Orders</button><button data-p="deck">Reinforce</button><button data-p="ops">Support</button><span class="sup"></span></nav>
-  <section id="sel" class="panel on"></section>
-  <section id="buy"><div id="bank"><b id="supply">420</b><span id="income"></span><span id="caps"></span></div>
-    <div id="deck" class="panel"></div><div id="ops" class="panel"></div></section>
+  <section id="sel" class="panel"></section>
+  <section id="buy">
+    <div id="bank"><b id="supply">0</b><span id="income"></span><span id="caps"></span></div>
+    <nav id="tabs"><button data-p="sel">Orders</button><button data-p="deck">Units</button><button data-p="build">Build</button><button data-p="ops">Support</button><button data-p="tech">Research</button><span class="sup"></span></nav>
+    <div id="deck" class="panel page"></div><div id="build" class="panel page"></div><div id="ops" class="panel page"></div><div id="tech" class="panel page"></div>
+  </section>
 </div>
 
 <main id="start" hidden>
-  <h1>Sunken Lane</h1>
-  <p class="lead">Normandy, June 1944. One river, three crossings. Hold more of the valley than the enemy and their will to fight drains away.</p>
-  <form id="setup">
-    <fieldset><legend>Command</legend><label><input type="radio" name="side" id="sideA" value="0" checked><span>Allied</span></label><label><input type="radio" name="side" id="sideB" value="1"><span>Axis</span></label></fieldset>
-    <fieldset><legend>Enemy</legend><label><input type="radio" name="level" id="lv0" value="0"><span>Green</span></label><label><input type="radio" name="level" id="lv1" value="1" checked><span>Regular</span></label><label><input type="radio" name="level" id="lv2" value="2"><span>Veteran</span></label></fieldset>
-    <fieldset><legend>Graphics</legend><label><input type="radio" name="gfx" id="g0" value="low"><span>Low</span></label><label><input type="radio" name="gfx" id="g1" value="medium"><span>Medium</span></label><label><input type="radio" name="gfx" id="g2" value="high"><span>High</span></label></fieldset>
-    <button id="go" type="submit">Take command</button>
-    <div class="links"><button type="button" id="watch">Watch the battle</button><button type="button" id="how">How to play</button><button type="button" id="efx">Effects</button></div>
-  </form>
+  <header><h1>Sunken Lane</h1><p class="lead">Build a base, hold the ground, and wear down the enemy's will to fight.</p></header>
+  <nav id="modes"><button data-m="solo" class="on">Solo skirmish</button><button data-m="multi">Multiplayer</button></nav>
+  <form id="solo"></form>
+  <section id="multi" hidden></section>
+  <div id="foot">
+    <fieldset id="gfx"><legend>Graphics</legend><label><input type="radio" name="gfx" value="low"><span>Low</span></label><label><input type="radio" name="gfx" value="medium"><span>Medium</span></label><label><input type="radio" name="gfx" value="high"><span>High</span></label></fieldset>
+    <div class="links"><button type="button" id="watch">Watch a battle</button><button type="button" id="how">How to play</button><button type="button" id="efx">Effects</button><button type="button" id="cred">Credits</button></div>
+  </div>
 </main>
 
 <aside id="fx" class="sheet" hidden><header><h2>Effects</h2><button class="x" aria-label="Close"></button></header><p>Each one switches while the battle runs.</p><div id="fxlist"></div><div class="row"><button id="fxAll">All on</button><button id="fxNone">All off</button></div><label class="vol">Sound <input type="range" id="vol" min="0" max="100" value="70"></label></aside>
 <aside id="help" class="sheet" hidden></aside>
+<aside id="credits" class="sheet" hidden></aside>
 <div id="menu" class="card" hidden></div>
 <div id="load"><h1>Sunken Lane</h1><p id="ltext">Loading the engine</p><div><i id="lbar"></i></div></div>
 <script type="module" src="js/main.js"></script>

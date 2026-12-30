@@ -56,7 +56,7 @@ export class Sim {
     else if (c[0] === 't') this.study(t, c[1], c[2]);
     else if (c[0] === 'p') { if (this.opKeys.includes(c[1]) && num(c[2]) && num(c[3])) this.op(t, c[1], clamp(c[2], -HALF, HALF), clamp(c[3], -HALF, HALF)); }
   }
-  sum() { let h = 2166136261 ^ this.tick; const add = v => { h = Math.imul(h ^ (v | 0), 16777619); h ^= h >>> 15; }; for (const u of this.units) { add(u.id * 8 + (u.alive ? 1 : 0)); if (u.d.bld) add(u.prog * 4096); add(u.x * 4096); add(u.z * 4096); add(u.hd * 4096); add(u.men ? this.menAlive(u) : u.hp * 64); } for (const s of this.side) { add(s.supply * 256); add(s.resolve * 256); } add(this.r.state()); return h >>> 0; }
+  sum() { let h = 2166136261 ^ this.tick; const add = v => { h = Math.imul(h ^ (v | 0), 16777619); h ^= h >>> 15; }; for (const u of this.units) { add(u.id * 8 + (u.alive ? 1 : 0)); if (u.d.bld) add(u.prog * 4096); add(u.x * 4096); add(u.z * 4096); add(u.hd * 4096); add(u.men ? this.menAlive(u) : u.hp * 64); } for (const s of this.side) { add(s.supply * 256); add(s.resolve * 256); let n = 0; for (const k in s.tech) if (s.tech[k]) n++; add(n); } add(this.r.state()); return h >>> 0; }
   ev(t, o) { if (this.events.length < 4000) this.events.push({ t, ...o }); }
   rnd(a = 1, b) { return b === undefined ? this.r() * a : a + this.r() * (b - a); }
 

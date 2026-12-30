@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { G, std, patch, depthMat } from './shared.js';
 import { Kit, kitMat, lathe, limb, scale } from './kit.js';
-import { MODELS, gunModel, mortarModel, mgModel, planeModel, marks } from './vehicles.js';
+import { MODELS, gunModel, mortarModel, mgModel, marks } from './vehicles.js';
 import { gun, maxim } from './armour.js';
+import { planeModel, planeLook } from './planes.js';
 import { shipModel, transport, craftModel } from './ships.js';
 import { workModel, scaffold, rubble, flagPole, PIECE } from './works.js';
 import { frame } from './soldiers.js';
@@ -12,13 +13,13 @@ import { UNITS, WEAPONS, NATIONS, BUILDS, TEAMS, ROSTER } from '../data.js';
 import { shore } from '../map.js';
 import { TAU, clamp, lerp, angDiff, dist } from '../util.js';
 
-const V3 = THREE.Vector3, D3 = new THREE.Object3D(), R = Math.random, NONE = new THREE.Matrix4().makeScale(0, 0, 0), GUNM = { m1: 1, pak: 1 };
+const W3 = new THREE.Vector3(), EU = new THREE.Euler(), V3 = THREE.Vector3, D3 = new THREE.Object3D(), R = Math.random, NONE = new THREE.Matrix4().makeScale(0, 0, 0), GUNM = { m1: 1, pak: 1 };
 export const modelKey = d => d.ship ? 's:' + d.model : d.bld ? `w:${d.key}:${d.nat}` : d.model ? 'v:' + d.model : d.gun ? `g:${d.gun}:${d.nat}` : d.icon === 'mor' ? 'mor' : d.look === 'maxim' ? 'mx' : 'mg:' + (['de', 'it', 'jp', 'fr'].includes(d.nat) ? 1 : 0);
 const make = key => {
-  const [t, a, b] = key.split(':'), pt = n => ({ c: NATIONS[n].paint.base, c2: NATIONS[n].paint.alt });
+  const [t, a, b] = key.split(':'), pt = n => ({ c: NATIONS[n].paint.base, c2: NATIONS[n].paint.alt, nat: n });
   switch (t) {
     case 'v': return MODELS[a](); case 's': return shipModel(a); case 'tr': return transport(a); case 'lc': return craftModel(+a, b); case 'g': return GUNM[a] ? gunModel(a) : gun(a, b); case 'mor': return mortarModel(); case 'mx': return maxim(); case 'mg': return mgModel(+a);
-    case 'pl': return planeModel(['de', 'it', 'jp'].includes(a) ? 1 : 0); case 'w': return workModel(a, pt(b)); case 'sc': return { hull: scaffold(BUILDS[a].bw, BUILDS[a].bd, BUILDS[a].bh * .8) }; case 'rb': return { hull: rubble(BUILDS[a].bw, BUILDS[a].bd, BUILDS[a].bh) };
+    case 'pl': return planeModel(a); case 'pm': return planeModel(a, 1); case 'w': return workModel(a, pt(b)); case 'sc': return { hull: scaffold(BUILDS[a].bw, BUILDS[a].bd, BUILDS[a].bh * .8) }; case 'rb': return { hull: rubble(BUILDS[a].bw, BUILDS[a].bd, BUILDS[a].bh) };
   }
 };
 
@@ -27,18 +28,24 @@ export const Field = {
   model(key) { return this.models[key] ||= this.prep(make(key), key[0]); },
   prep(m, k) {
     const o = { ...m }, hull = m.hull; delete o.hull; delete o.turret; delete o.kits; if (m.kits) { o.main = []; for (const t of m.tur) if (t.aa) hull.merge(m.kits[t.id], t.x, t.y, t.z, t.a); else o.main.push(t); o.kitG = {}; for (const t of o.main) o.kitG[t.id] ||= m.kits[t.id].build(true); }
-    o.hullG = hull.build(true); o.turG = m.turret?.build(true); o.hm = m.mk || m.star || m.cross; o.tm = m.tmk || m.tstar; o.mg = {}; const P = [{ g: o.hullG }]; if (o.turG) P.push({ g: o.turG, x: m.tx, y: m.ty, z: m.tz }); this.vox.bake(P, { ground: 'vwg'.includes(k) }); for (const t in o.kitG) this.vox.bake([{ g: o.kitG[t] }]); return o;
+    o.men = hull.men; o.tmen = m.turret?.men; o.hullG = hull.build(true); o.turG = m.turret?.build(true); o.hm = m.mk || m.star || m.cross; o.tm = m.tmk || m.tstar; o.mg = {}; const P = [{ g: o.hullG }]; if (o.turG) P.push({ g: o.turG, x: m.tx, y: m.ty, z: m.tz }); this.vox.bake(P, { ground: 'vwg'.includes(k) }); for (const t in o.kitG) this.vox.bake([{ g: o.kitG[t] }]); return o;
   },
   // every model two nations can field, so nothing has to be built in the middle of a fight
   async prepare(nats, step, a, b) {
-    const L = []; for (const n of new Set(nats)) { for (const id of ROSTER[n]) { const d = UNITS[id]; if (d.ship && !this.map.def.sea) continue; if (d.cls !== 'inf') L.push(modelKey(d)); } if (!this.map.def.ships) for (const k in BUILDS) if (!BUILDS[k].line && k !== 'fleet' && !(BUILDS[k].coast && !this.map.def.navy)) L.push(`w:${k}:${n}`); L.push('pl:' + n); if (this.map.def.sea) L.push('lc:0:' + n, 'lc:1:' + n, 'tr:' + n); }
+    const L = []; for (const n of new Set(nats)) { for (const id of ROSTER[n]) { const d = UNITS[id]; if (d.ship && !this.map.def.sea) continue; if (d.cls !== 'inf') L.push(modelKey(d)); } if (!this.map.def.ships) for (const k in BUILDS) if (!BUILDS[k].line && k !== 'fleet' && !(BUILDS[k].coast && !this.map.def.navy)) L.push(`w:${k}:${n}`); L.push('pl:' + n, 'pm:' + n); if (this.map.def.sea) L.push('lc:0:' + n, 'lc:1:' + n, 'tr:' + n); }
     await step('Mustering the infantry', a); await this.troops.ensure(new Set(nats)); let t = performance.now(); for (let i = 0; i < L.length; i++) { if (performance.now() - t > 60) { await step('Assembling vehicles', a + (b - a) * i / L.length); t = performance.now(); } this.model(L[i]); }
   },
-  paint(o = {}) { const b = this.vmat, m = std({ vertexColors: true }), U = {}; for (const k in b.userData.u) { const v = b.userData.u[k].value; U[k] = { value: v?.clone ? v.clone() : v }; } U.uCamo.value = o.camo || 0; if (o.dust !== undefined) U.uDust.value = o.dust; m.onBeforeCompile = s => { b.onBeforeCompile(s); Object.assign(s.uniforms, U); }; m.customProgramCacheKey = b.customProgramCacheKey; m.userData = { u: U }; return m; },
+  paint(o = {}) { const b = this.vmat, m = std({ vertexColors: true }), U = {}; for (const k in b.userData.u) { const v = b.userData.u[k].value; U[k] = { value: v?.clone ? v.clone() : v }; } U.uCamo.value = o.camo || 0; if (o.dust !== undefined) U.uDust.value = o.dust; if (o.c2) U.uCam2.value.setRGB(...o.c2); m.onBeforeCompile = s => { b.onBeforeCompile(s); Object.assign(s.uniforms, U); }; m.customProgramCacheKey = b.customProgramCacheKey; m.userData = { u: U }; return m; },
   mesh(key, nat, o = {}) {
     const M = this.model(key), root = new THREE.Group(), mat = this.paint({ camo: key[0] === 'v' || key === 'g:pak:de' ? NATIONS[nat].paint.camo : 0, ...o }), add = (g, m = mat) => { const q = new THREE.Mesh(g, m); q.castShadow = m === mat; q.receiveShadow = true; return q; }, mark = l => l?.length ? add(M.mg[NATIONS[nat].paint.mark + (l === M.tm)] ||= marks(l, NATIONS[nat].paint.mark), this.mmat) : null;
     const v = { root, mat, U: mat.userData.u, M, hull: add(M.hullG) }; root.add(v.hull); const h = mark(M.hm); if (h) root.add(h); if (M.turG) { v.tur = new THREE.Group(); v.tur.position.set(M.tx || 0, M.ty, M.tz || 0); v.tur.add(add(M.turG)); const t = mark(M.tm); if (t) v.tur.add(t); root.add(v.tur); }
     if (M.kitG) v.guns = M.main.map(t => { const q = add(M.kitG[t.id]); q.position.set(t.x, t.y, t.z); q.rotation.y = t.a; root.add(q); return { m: q, t, a: t.a, k: 0 }; }); return v;
+  },
+  // seat real soldiers in a vehicle: `up` is how far a man in a hatch stands out of it (0 = down inside)
+  crewIn(v, nat, id, up = 1, t = this.time) {
+    const e = v.root.rotation, p = v.root.position, seat = (L, rx, ry, rz, at) => { for (let i = 0; i < L.length; i++) { const [x, y, z, k] = L[i], n = id * 7 + i * 3, s = (n * .381) % 1; if (k === 'hatch' && up < .04) continue; const w = at(x, k === 'hatch' ? y - (1 - up) * 1.1 : y, z); this.man('b_' + nat, k === 'sit' && i % 2 ? 'bolt' : null, w.x, w.y, w.z, ry, frame(k, t * (.75 + s * .4) + n), 0, 0, s, rx, rz); } };
+    if (v.M.men) { v.root.updateMatrixWorld(); seat(v.M.men, e.x, e.y, e.z, (x, y, z) => v.root.localToWorld(W3.set(x, y, z))); }
+    if (v.M.tmen && v.tur) { v.tur.updateWorldMatrix(true, false); EU.setFromRotationMatrix(v.tur.matrixWorld, 'YXZ'); seat(v.M.tmen, EU.x, EU.y, EU.z, (x, y, z) => v.tur.localToWorld(W3.set(x, y, z))); }
   },
   flag(team, x, y, z, s = 1, pole = 0) { // flies in the wind, in the side's colour
     this.flagG ||= (() => { const g = new THREE.PlaneGeometry(1.5, .95, 9, 3); g.translate(.78, 0, 0); return g; })(); this.flagM ||= {}; const m = this.flagM[team] ||= patch(std({ color: new THREE.Color(TEAMS[team].color).multiplyScalar(.8), side: THREE.DoubleSide, roughness: .95 }), { vpos: 'float fx=position.x*2.1-uTime*6.; transformed.z+=sin(fx)*.11*position.x; transformed.y+=cos(fx*.7)*.05*position.x-position.x*position.x*.05;' });
@@ -169,7 +176,7 @@ export const Field = {
       case 'board': this.splash(e.u.x, e.u.z, .6); return true;
       case 'ashore': { const v = this.crafts.get(e.u.id); this.sfx('ramp', e.x, e.z, .9); if (v) { this.crafts.delete(e.u.id); v.root.position.set(e.x, .1, e.z); v.tur.rotation.x = 1.82; this.beached.push(v); if (this.beached.length > 11) this.scene.remove(this.beached.shift().root); } return true; }
       case 'chutes': this.chutes(e); return true;
-      case 'plane': { const nat = sim.nats[e.team], p = this.mesh('pl:' + nat, nat, { dust: 0 }), k = e.k === 'bombers' || e.k === 'paras' ? 1.9 : 1; p.root.scale.setScalar(k); this.scene.add(p.root); this.planes.push({ ...p, e, t: 0, v: k > 1 ? 74 : 92 }); this.sfx('plane', e.x, e.z, k > 1 ? 1.2 : 1); return true; }
+      case 'plane': { const nat = sim.nats[e.team], big = e.k === 'bombers' || e.k === 'paras', p = this.mesh((big ? 'pm:' : 'pl:') + nat, nat, { dust: 0, ...planeLook(nat) }), k = big ? 1.9 : 1; for (const q of p.M.props) { const d = new THREE.Mesh(this.discG ||= new THREE.CircleGeometry(1, 40), this.discM ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: G.uTime }, vertexShader: 'varying vec2 p; void main(){ p=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float t; varying vec2 p; void main(){ float r=length(p),a=atan(p.y,p.x); float s=pow(.5+.5*cos(a*3.-t*23.),4.); gl_FragColor=vec4(mix(vec3(.02),vec3(.25,.2,.06),smoothstep(.9,.93,r)),(.10+.22*s)*smoothstep(1.,.97,r)); }' })); d.position.set(q[0], q[1], q[2]); d.scale.setScalar(q[3]); d.renderOrder = 4; p.root.add(d); } this.scene.add(p.root); this.planes.push({ ...p, e, t: 0, v: k > 1 ? 74 : 92 }); this.sfx('plane', e.x, e.z, k > 1 ? 1.2 : 1); return true; }
       case 'shotdown': { const p = this.planes.find(p => p.e.team === e.team && p.e.shot && !p.fall); if (p) { p.fall = { t: 0, vx: (R() - .5) * 18, vy: -2, w: (R() < .5 ? 1 : -1) * (1.2 + R() * 2) }; this.explode(p.root.position.x, p.root.position.z, 5, { y: p.root.position.y - m.ground(clamp(p.root.position.x, -319, 319), clamp(p.root.position.z, -319, 319)) }); } return true; }
       case 'boom': if (e.wet) { const h = sim.units.find(u => (u.alive || sim.t - u.hitT < .1) && (u.d.ship || u.afloat) && dist(u.x, u.z, e.x, e.z) < u.d.len && sim.hullDist(u, e.x, e.z) < 1); if (h) { this.explode(e.x, e.z, Math.max(4, e.r * .85), { y: h.d.light ? 1 : 3.4 }); this.sparks(e.x, 4, e.z, R() * 7, 16, 22); return true; } this.sfx('splash', e.x, e.z, clamp(e.r / 6, .4, 1.3)); this.splash(e.x, e.z, clamp(e.r / 5, .5, 2.4)); return true; } return false;
       case 'site': case 'tech': case 'arrive': return true;

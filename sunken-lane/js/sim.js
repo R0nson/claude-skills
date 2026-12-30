@@ -4,6 +4,7 @@ import { buildMap, stampBuilding, dilate, setCost, cellIdx, cellOf, cellPos, GN,
 import { WEAPONS, UNITS, OPS, RULES, NATIONS, CRAFT, ROSTER, BUILDS, TECH, unitId, opCost, opCd } from './data.js';
 import { Commander } from './ai.js';
 import { Build, rectDist, linePieces } from './build.js';
+import { Near, Field, viewCells, midCell } from './crowd.js';
 
 export const DT = 1 / 15;
 const FORM = [[0, 0], [-2.2, -1.2], [2.2, -1.2], [-4.4, -2.6], [4.4, -2.6], [0, -3.2], [-2.4, -4.8], [2.4, -4.8], [0, -6.2], [-2.3, -7.4]];
@@ -21,9 +22,9 @@ export class Sim {
     this.roster = [0, 1].map(t => ROSTER[nats[t]].filter(id => UNITS[id].ship ? D.navy?.[t] : !D.ships)); this.opKeys = Object.keys(OPS).filter(k => !(OPS[k].land && D.sea));
     this.obj = this.map.objectives.map((o, i) => ({ ...o, own: D.own[i], prog: 0, who: -1, contested: false }));
     this.vis = [0, 1].map(() => new Uint8Array(GN * GN)); this.visNext = [0, 1].map(() => new Uint8Array(GN * GN)); this.pathQ = []; this.level = level; this.ver = 0; this.mult = [1, 1];
-    this.gScore = new Float32Array(GN * GN); this.stampA = new Int32Array(GN * GN); this.came = new Int32Array(GN * GN); this.pid = 0; this.ai = [null, null];
+    this.near = new Near(); this.solid = new Near(); this.foes = [[], []]; this.seenC = new Map(); this.kinds = new Map(); this.chg = []; this.gv = 0; this.smG = null; this.smVer = 0; this.ways = new Map(); this.asks = new Map(); this.gScore = new Float32Array(GN * GN); this.stampA = new Int32Array(GN * GN); this.came = new Int32Array(GN * GN); this.pid = 0; this.ai = [null, null];
     for (const t of [0, 1]) if (control[t] === 'ai') this.setAI(t, spectate ? 1 : level, spectate);
-    for (const t of [0, 1]) this.deploy(t); this.updateVis(true);
+    for (const t of [0, 1]) this.deploy(t); this.near.fill(this.units); this.updateVis(true);
   }
   setAI(t, level, even) { this.ai[t] = new Commander(this, t, level); this.mult[t] = even ? 1 : [.82, 1, 1.28][level]; }
   deploy(t) { // the force each side starts with
@@ -92,7 +93,7 @@ export class Sim {
     if (k === 'bombers') { for (let j = 0; j < 3; j++) this.ev('plane', { x: x + (j - 1) * 17, z: z - dir * (j % 2 ? 0 : 14), dir, team: t, k, tin: 6 }); for (let i = 0; i < 10; i++) at(6 + i * .2, () => { const bx = x + ((i % 3) - 1) * 13 + this.rnd(-4, 4), bz = z + dir * (i * 9.5 - 43) + this.rnd(-4, 4); this.boom(bx, bz, 11.5, 150, 130, t, null, { big: 2 }); }); }
     return null;
   }
-  smoke(x, z, r, dur) { this.smokes.push({ x, z, r, until: this.t + dur, born: this.t }); this.ev('smoke', { x, z, r, dur }); }
+  smoke(x, z, r, dur) { this.smokes.push({ x, z, r, until: this.t + dur, born: this.t }); this.smG = null; this.smVer++; this.ev('smoke', { x, z, r, dur }); }
 
   // ---------------------------------------------------------------- orders
   order(us, o, append) {
@@ -130,7 +131,18 @@ export class Sim {
 
   // ---------------------------------------------------------------- A* on the gameplay grid
   path(u, tx, tz) {
-    const C = this.costGrid(u), { gScore: g, stampA: st, came } = this, id = ++this.pid; const s = cellIdx(u.x, u.z), e = cellIdx(tx, tz); if (s === e) return [[tx, tz]];
+    const C = this.costGrid(u), s = cellIdx(u.x, u.z), e = cellIdx(tx, tz); if (s === e) return [[tx, tz]]; let P = this.shared(C, s, e), hit = P?.hit; if (!P) { P = this.search(C, s, e); hit = P[P.length - 1] === e; } const out = []; let i = 0;
+    while (i < P.length - 1) { let k = Math.min(P.length - 1, i + 26); while (k > i + 1 && !this.clear(C, P[i], P[k])) k--; i = k; out.push([cellPos(P[k] % GN), cellPos((P[k] / GN) | 0)]); }
+    if (hit) { if (out.length) out[out.length - 1] = [tx, tz]; else out.push([tx, tz]); } return out;
+  }
+  shared(C, s, e) { // the second unit sent to the same place starts a route that everyone after it can use
+    const di = s % GN - e % GN, dj = ((s / GN) | 0) - ((e / GN) | 0); if (di * di + dj * dj < 600) return null; this.gridId ||= new Map(); let id = this.gridId.get(C); if (id === undefined) this.gridId.set(C, id = this.gridId.size); const k = id * 4096 + (e % GN >> 4) + ((e / GN) >> 4) * 16; let f = this.ways.get(k);
+    if (f && (this.tick - f.born > 450 || this.tick - f.born > 60 && f.gv !== this.gv)) { this.ways.delete(k); f = null; } if (!f) { const a = this.asks.get(k); this.asks.set(k, this.tick); if (a === undefined || this.tick - a > 120) return null; if (this.ways.size > 40) this.ways.delete(this.ways.keys().next().value); const [mx, mz] = midCell(((e / GN) >> 4) * 16 * GN + 8 * GN + (e % GN >> 4) * 16 + 8); let at = cellIdx(mx, mz); if (!C[at]) at = e; if (!C[at]) return null; this.ways.set(k, f = new Field(C, at, this.tick)); f.gv = this.gv; }
+    const w = f.work, ok = f.reach(s); this.work += f.work - w; if (!ok) return null; const P = [s]; let q = s; while (q !== f.at) { const a = q % GN - e % GN, b = ((q / GN) | 0) - ((e / GN) | 0); if (a * a + b * b < 100) break; q = f.to[q]; if (q < 0) return null; P.push(q); }
+    const T = this.search(C, q, e); for (let i = 1; i < T.length; i++) P.push(T[i]); P.hit = P[P.length - 1] === e; return P;
+  }
+  search(C, s, e) { // from cell to cell; ends as close as it can get
+    const { gScore: g, stampA: st, came } = this, id = ++this.pid; if (s === e) return [s];
     const ei = e % GN, ej = (e / GN) | 0, hs = q => { const dx = Math.abs(q % GN - ei), dz = Math.abs(((q / GN) | 0) - ej); return (Math.max(dx, dz) + .41 * Math.min(dx, dz)) * .62; };
     const hp = this.hp ||= { k: new Float32Array(GN * GN * 4), v: new Int32Array(GN * GN * 4) }; let n = 0; const push = (k, v) => { if (n >= hp.k.length) return; let i = n++; while (i) { const p = (i - 1) >> 1; if (hp.k[p] <= k) break; hp.k[i] = hp.k[p]; hp.v[i] = hp.v[p]; i = p; } hp.k[i] = k; hp.v[i] = v; };
     const pop = () => { const v = hp.v[0]; if (--n > 0) { const k = hp.k[n], w = hp.v[n]; let i = 0; for (; ;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && hp.k[c + 1] < hp.k[c]) c++; if (hp.k[c] >= k) break; hp.k[i] = hp.k[c]; hp.v[i] = hp.v[c]; i = c; } hp.k[i] = k; hp.v[i] = w; } return v; };
@@ -142,9 +154,7 @@ export class Sim {
         const ng = gi + c * (i && j ? 1.414 : 1); if (st[w] !== id || ng < g[w] - 1e-4) { g[w] = ng; st[w] = id; came[w] = q; push(ng + hs(w), w); }
       }
     }
-    const P = []; for (let q = best; q !== -1; q = came[q]) P.push(q); P.reverse(); const out = []; let i = 0;
-    while (i < P.length - 1) { let k = Math.min(P.length - 1, i + 26); while (k > i + 1 && !this.clear(C, P[i], P[k])) k--; i = k; out.push([cellPos(P[k] % GN), cellPos((P[k] / GN) | 0)]); }
-    if (best === e) { if (out.length) out[out.length - 1] = [tx, tz]; else out.push([tx, tz]); } return out;
+    this.work += it; const P = []; for (let q = best; q !== -1; q = came[q]) P.push(q); return P.reverse();
   }
   clear(C, a, b) { // straight line is no worse than the path it replaces
     const ax = a % GN, az = (a / GN) | 0, bx = b % GN, bz = (b / GN) | 0, n = Math.ceil(hypot(bx - ax, bz - az) * 2), c0 = Math.max(C[a], C[b]) * 1.12 + .02;
@@ -158,31 +168,24 @@ export class Sim {
     for (let k = 1; k < n; k++) { const t = k / n, d = t * L, x = lerp(ax, bx, t), z = lerp(az, bz, t), q = cellIdx(x, z), y = lerp(ay, by, t); if (this.map.hAt(x, z) > y) return false; if (d > 6.5 && L - d > 5 && G.gh[q] + G.block[q] > y) { if (skipB?.cells?.includes(q) || skipA?.cells?.includes(q)) continue; return false; } }
     return !this.smokes.length || !this.inSmoke(ax, az, bx, bz);
   }
-  viewshed(x, z, h, R, out, own) {
-    const G = this.map.grid, gh = G.gh, block = G.block, y0 = this.map.ground(x, z) + h, rays = Math.ceil(R * TAU / GC * 1.1), sm = this.smokes.length, st = GC * .85, k = 1 / GC, ox = (x + HALF) * k, oz = (z + HALF) * k;
-    out[cellIdx(x, z)] = 1; for (let a = 0; a < rays; a++) {
-      const th = a / rays * TAU, dx = cos(th), dz = sin(th); let mx = -9;
-      for (let d = GC * .6; d < R; d += st) {
-        const cx = (ox + dx * d * k) | 0, cz = (oz + dz * d * k) | 0; if (cx <= 0 || cz <= 0 || cx >= GN || cz >= GN) break;
-        const q = cz * GN + cx, gy = gh[q] - y0; if (gy + 1.7 >= mx * d) out[q] = 1;
-        const top = d > 6.5 && block[q] > 0 && !(own && own.cells.includes(q)) ? gy + block[q] : gy; if (top > mx * d) mx = top / d; if (sm && this.pointSmoke(x + dx * d, z + dz * d)) break;
-      }
-    }
+  viewshed(x, z, h, R, out) { const c = cellIdx(x, z); for (const q of viewCells(this.map.grid, c, this.map.ground(x, z) + h, R, this.smokeGrid())) out[q] = 1; }
+  smokeGrid() { // cells hidden by smoke, or null when the air is clear
+    if (!this.smokes.length) return null; if (this.smG) return this.smG; const g = this.smG = (this.smA ||= new Uint8Array(GN * GN)).fill(0); for (const s of this.smokes) { const r = s.r * .8, c = Math.ceil(r / GC), i0 = cellOf(s.x), j0 = cellOf(s.z); for (let j = Math.max(0, j0 - c); j <= Math.min(GN - 1, j0 + c); j++) for (let i = Math.max(0, i0 - c); i <= Math.min(GN - 1, i0 + c); i++) if (dist(cellPos(i), cellPos(j), s.x, s.z) < r) g[j * GN + i] = 1; } return g;
   }
-  look(u, out) { // units that have not moved reuse their last view
-    const R = u.d.sight * (this.side[u.team].tech.radar ? (u.d.bld ? 1.35 : u.d.ship ? 1.15 : 1) : 1) * (u.sup > 80 ? .6 : 1) * (u.boat ? .8 : 1), h = eyeOf(u); let c = u.view;
-    if (!c || dist(c.x, c.z, u.x, u.z) > .9 || c.R !== R || c.ver !== this.ver || this.smokes.length || c.sm) {
-      const tmp = this.tmpV ||= new Uint8Array(GN * GN); tmp.fill(0); this.viewshed(u.x, u.z, h, R, tmp, u.garr); const cells = this.tmpC ||= new Int32Array(GN * GN); let n = 0; for (let i = 0; i < tmp.length; i++) if (tmp[i]) cells[n++] = i;
-      c = u.view = { x: u.x, z: u.z, R, ver: this.ver, sm: this.smokes.length, cells: cells.slice(0, n) };
-    }
-    for (const q of c.cells) out[q] = 1;
+  touch(x, z) { this.ver++; this.chg.push({ x, z, v: this.ver }); if (this.chg.length > 600) this.chg.splice(0, 300); } // something that blocks the view changed here
+  look(u, out) { // what can be seen from one spot is worked out once and shared by everyone who stands there
+    const R = Math.round(u.d.sight * (this.side[u.team].tech.radar ? (u.d.bld ? 1.35 : u.d.ship ? 1.15 : 1) : 1) * (u.sup > 80 ? .6 : 1) * (u.boat ? .8 : 1)), h = eyeOf(u), rh = R * 100 + Math.round(h * 4); let id = this.kinds.get(rh); if (id === undefined) this.kinds.set(rh, id = this.kinds.size); const cell = cellIdx(u.x, u.z), k = (id * 2 + (u.garr ? 1 : 0)) * 65536 + cell; let c = this.seenC.get(k);
+    if (c && c.v !== this.ver && this.tick - c.at > 30) { const L = this.chg; if (!L.length || c.v < L[0].v - 1) c = null; else { for (let i = L.length - 1; i >= 0 && L[i].v > c.v; i--) if (dist(L[i].x, L[i].z, u.x, u.z) < R + 4) { c = null; break; } if (c) c.v = this.ver; } }
+    let sm = 0; for (const s of this.smokes) if (dist(s.x, s.z, u.x, u.z) < R + s.r) { sm = this.smVer; break; } if (c && c.sm !== sm) c = null;
+    if (!c) { if (this.seenC.size > 2600) this.seenC.clear(); c = { v: this.ver, at: this.tick, sm, cells: viewCells(this.map.grid, cell, this.map.ground(cellPos(cell % GN), cellPos((cell / GN) | 0)) + h, R, sm ? this.smokeGrid() : null, u.garr?.cells) }; this.seenC.set(k, c); }
+    const L = c.cells; for (let i = 0; i < L.length; i++) out[L[i]] = 1;
   }
   pointSmoke(x, z) { for (const s of this.smokes) if (dist(x, z, s.x, s.z) < s.r * .8) return true; return false; }
   updateVis(all) {
-    const step = this.tick % 8; for (const t of [0, 1]) {
+    if (this.tick % 16 === 0) this.beat = this.units.length > 230 ? 16 : 8; const N = this.beat || 8, step = this.tick % N; for (const t of [0, 1]) { // a big army takes its look around in two halves
       if (step === 0 || all) this.visNext[t].fill(0);
-      for (const u of this.units) if (u.alive && u.team === t && (all || u.id % 8 === step)) this.look(u, this.visNext[t]);
-      if (step === 7 || all) {
+      for (const u of this.units) if (u.alive && u.team === t && (all || u.id % N === step)) this.look(u, this.visNext[t]);
+      if (step === N - 1 || all) {
         for (const r of this.reveals) if (r.team === t && r.until > this.t) { const c = Math.ceil(r.r / GC), ci = cellOf(r.x), cj = cellOf(r.z); for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) if (i * i + j * j < c * c && ci + i >= 0 && cj + j >= 0 && ci + i < GN && cj + j < GN) this.visNext[t][(cj + j) * GN + ci + i] = 1; }
         const v = this.vis[t]; this.vis[t] = this.visNext[t]; this.visNext[t] = v;
         for (const u of this.units) if (u.alive && u.team !== t) {
@@ -193,18 +196,19 @@ export class Sim {
       }
     }
   }
-  nearestEnemyDist(u) { if (this.t - (u.neT ?? -9) < .3) return u.ne; let b = 999; for (const e of this.units) if (e.alive && e.team !== u.team && !e.d.bld) b = Math.min(b, dist(e.x, e.z, u.x, u.z)); u.neT = this.t; return u.ne = b; }
+  nearestEnemyDist(u) { if (this.t - (u.neT ?? -9) < .3) return u.ne; let b = 999; for (const e of this.near.at(u.x, u.z, 96)) if (e.alive && e.team !== u.team && !e.d.bld) b = Math.min(b, dist(e.x, e.z, u.x, u.z)); u.neT = this.t; return u.ne = b; }
 
   // ---------------------------------------------------------------- main step
   step() {
-    if (this.over) return; this.tick++; this.t += DT;
+    if (this.over) return; this.tick++; this.t += DT; this.near.fill(this.units);
     for (let i = 0; i < this.pending.length; i++) if (this.pending[i].at <= this.t) { const p = this.pending.splice(i--, 1)[0]; p.f(); }
-    for (let k = 0; k < 3 && this.pathQ.length; k++) { const u = this.pathQ.shift(); u.want = false; if (u.alive && u.order && u.order.x !== undefined) { u.path = this.path(u, u.order.x, u.order.z); u.pi = 0; u.moving = u.path.length > 0; if (!u.moving) this.next(u); else if (u.men) u.setupT = 0; } }
+    this.solid.fill(this.units, u => !u.d.bld && !foot(u)); { const [A, B] = this.foes; A.length = B.length = 0; for (const u of this.units) if (u.alive) { if (u.team && u.seen[0]) A.push(u); else if (!u.team && u.seen[1]) B.push(u); } }
+    this.work = 0; for (let k = 0; this.pathQ.length && (k < 1 || this.work < 26000); k++) { const u = this.pathQ.shift(); u.want = false; if (u.alive && u.order && u.order.x !== undefined) { u.path = this.path(u, u.order.x, u.order.z); u.pi = 0; u.moving = u.path.length > 0; if (!u.moving) this.next(u); else if (u.men) u.setupT = 0; } }
     // turn about, so that neither side always acts first
     const all = this.units, cnt = all.length, back = this.tick & 1; for (let i = 0; i < cnt; i++) { const u = all[back ? cnt - 1 - i : i]; if (!u.alive) continue; u.px = u.x; u.pz = u.z; u.phd = u.hd; if (u.men) this.squad(u); else { u.pth = u.th; if (u.d.bld) this.structure(u); else if (u.d.ship) this.ship(u); else this.vehicle(u); } }
     this.separate(); this.updateShells(); this.updateTorps(); this.updateVis();
     if (this.tick % 5 === 0) this.capture(DT * 5);
-    this.smokes = this.smokes.filter(s => s.until > this.t); this.reveals = this.reveals.filter(s => s.until > this.t);
+    if (this.smokes.some(s => s.until <= this.t)) { this.smokes = this.smokes.filter(s => s.until > this.t); this.smG = null; this.smVer++; } this.reveals = this.reveals.filter(s => s.until > this.t);
     if (this.mines.length && this.tick % 3 === 0) this.sweep();
     for (const t of [0, 1]) { if (this.ai[t] && this.tick % 15 === t * 7) this.ai[t].think(); }
     if (this.tick % 90 === 0) this.units = this.units.filter(u => u.alive || this.t - u.died < 2);
@@ -222,7 +226,7 @@ export class Sim {
   lose(t, n) { const s = this.side[t]; s.resolve = Math.max(0, s.resolve - n); if (s.resolve <= 0 && !this.over) { this.over = { win: 1 - t }; this.ev('over', this.over); } }
 
   separate() {
-    const U = this.units; for (let i = 0; i < U.length; i++) { const a = U[i]; if (!a.alive || a.d.bld || foot(a)) continue; for (let j = i + 1; j < U.length; j++) { const b = U[j]; if (!b.alive || b.d.bld || foot(b)) continue; const dx = b.x - a.x, dz = b.z - a.z, r = (a.boat ? 7.5 : a.d.r) + (b.boat ? 7.5 : b.d.r), d = Math.sqrt(dx * dx + dz * dz) || .01; if (d < r) { const p = (r - d) / d * .3, wa = a.moving ? 1 : .35, wb = b.moving ? 1 : .35; this.nudge(a, -dx * p * wa - dz * p * .5, -dz * p * wa + dx * p * .5); this.nudge(b, dx * p * wb + dz * p * .5, dz * p * wb - dx * p * .5); } } }
+    this.solid.fill(this.units, u => !u.d.bld && !foot(u)); const U = this.solid.u; for (let i = 0; i < U.length; i++) { const a = U[i], ra = a.boat ? 7.5 : a.d.r; for (const b of this.solid.at(a.x, a.z, ra + (this.map.grid.boat ? 21 : 4))) { if (b.ix <= i || !b.alive) continue; const dx = b.x - a.x, dz = b.z - a.z, r = ra + (b.boat ? 7.5 : b.d.r), d = Math.sqrt(dx * dx + dz * dz) || .01; if (d < r) { const p = (r - d) / d * .3, wa = a.moving ? 1 : .35, wb = b.moving ? 1 : .35; this.nudge(a, -dx * p * wa - dz * p * .5, -dz * p * wa + dx * p * .5); this.nudge(b, dx * p * wb + dz * p * .5, dz * p * wb - dx * p * .5); } } }
   }
   nudge(u, dx, dz) { const m = Math.sqrt(dx * dx + dz * dz), q = u.boat ? .36 : .14, k = m > q ? q / m : 1, x = u.x + dx * k, z = u.z + dz * k; if (this.costGrid(u)[cellIdx(x, z)]) { u.x = x; u.z = z; } }
 
@@ -285,12 +289,11 @@ export class Sim {
   // ---------------------------------------------------------------- shooting
   acquire(u) {
     if (u.d.ship) return this.acquireShip(u); let bi = null, bs = 0, bv = null, vs = 0; const eye = u.garr ? 5 : u.men ? 1.5 : 2.3, mr = this.maxRange(u), lob = u.men && WEAPONS[u.d.men[0]].kind === 'lob';
-    for (const e of this.units) {
-      if (!e.alive || e.team === u.team || !e.seen[u.team]) continue; const d = dist(u.x, u.z, e.x, e.z); if (d > (lob ? 235 : mr) + 3) continue;
-      if (lob) { if (!foot(e) || d < 40 || e.moving) continue; const s = 2 - d / 235 + (e.d.cls === 'team' ? 1 : 0) + (e.garr ? .6 : 0); if (s > bs && !this.units.some(f => f.alive && f.team === u.team && dist(f.x, f.z, e.x, e.z) < 15)) { bs = s; bi = e; } continue; }
-      if (!this.los(u.x, u.z, eye, e.x, e.z, e.d.eye || (e.garr ? 4.5 : foot(e) ? 1.1 : 2.2), u.garr || e.garr || e.b, u.garr || u.b)) continue;
-      let s = 1.6 - d / mr - (e.d.bld ? (e.d.w.length ? .25 : 1.05) : 0); if (e === u.force) s += 9;
-      if (foot(e)) { s += e.d.cls === 'team' ? .5 : 0; s += e.d.icon === 'at' && !u.men ? .6 : 0; if (e.pinned) s -= .4; if (s > bs) { bs = s; bi = e; } } else { s += (1 - this.strength(e)) * .5 + (e.boat ? .6 : 0); if (s > vs) { vs = s; bv = e; } }
+    for (const e of this.foes[u.team]) {
+      if (!e.alive || !e.seen[u.team]) continue; const d = dist(u.x, u.z, e.x, e.z); if (d > (lob ? 235 : mr) + 3) continue;
+      if (lob) { if (!foot(e) || d < 40 || e.moving) continue; const s = 2 - d / 235 + (e.d.cls === 'team' ? 1 : 0) + (e.garr ? .6 : 0); if (s > bs && !this.near.at(e.x, e.z, 15).some(f => f.alive && f.team === u.team && dist(f.x, f.z, e.x, e.z) < 15)) { bs = s; bi = e; } continue; }
+      const f = foot(e); let s = 1.6 - d / mr - (e.d.bld ? (e.d.w.length ? .25 : 1.05) : 0); if (e === u.force) s += 9; if (f) { s += e.d.cls === 'team' ? .5 : 0; s += e.d.icon === 'at' && !u.men ? .6 : 0; if (e.pinned) s -= .4; if (s <= bs) continue; } else { s += (1 - this.strength(e)) * .5 + (e.boat ? .6 : 0); if (s <= vs) continue; }
+      if (!this.los(u.x, u.z, eye, e.x, e.z, e.d.eye || (e.garr ? 4.5 : f ? 1.1 : 2.2), u.garr || e.garr || e.b, u.garr || u.b)) continue; if (f) { bs = s; bi = e; } else { vs = s; bv = e; }
     }
     u.tgt = bi; u.tgtV = bv; if (!bi && bv) u.tgt = bv;
   }
@@ -352,10 +355,10 @@ export class Sim {
     s.cap -= u.d.cap; s.lost++; if (u.boat) { this.ev('sunk', { u, by }); if (u.men) for (const m of u.men) if (m.alive) { m.alive = false; s.men++; } this.lose(u.team, u.d.cap * 1.7); if (by) { by.kills++; this.side[by.team].killed++; } return; } if (u.d.ship) { s.ships++; this.lose(u.team, u.d.cap * 1.8); if (by) { by.kills++; this.side[by.team].killed++; } this.ev('sunk', { u, by }); return; } if (!u.men) { s.veh++; this.lose(u.team, u.d.cap * 1.7); if (by) { by.kills++; this.side[by.team].killed++; } this.ev('wreck', { u, by }); const q = cellIdx(u.x, u.z), G = this.map.grid; if (G.inf[q]) { G.cover[q] = 2; G.block[q] = Math.max(G.block[q], 1.6); G.inf[q] = Math.max(G.inf[q], 1.8); setCost(G, q, null, onBridge(u.x, u.z) ? G.light[q] : 0, Math.max(6, G.tankW[q])); } this.boomFx(u); }
     else { this.lose(u.team, 1.5); this.ev('squadlost', { u, by }); }
   }
-  boomFx(u) { for (const e of this.units) if (e.alive && foot(e) && dist(e.x, e.z, u.x, u.z) < 14) for (const m of e.men) if (m.alive && dist(m.x, m.z, u.x, u.z) < 6 && this.r() < .4) this.hurt(e, m, 90, null, u, 1); }
+  boomFx(u) { for (const e of this.near.at(u.x, u.z, 14, [])) if (e.alive && foot(e) && dist(e.x, e.z, u.x, u.z) < 14) for (const m of e.men) if (m.alive && dist(m.x, m.z, u.x, u.z) < 6 && this.r() < .4) this.hurt(e, m, 90, null, u, 1); }
   boom(x, z, r, dmg, sup, team, by, o = {}) {
     const G = this.map.grid, wet = G.water[cellIdx(x, z)] && !onBridge(x, z); this.ev('boom', { x, z, r, wet, y: o.y || 0, ...o });
-    for (const u of this.units) {
+    for (const u of this.near.at(x, z, r * 2.4 + 54, [])) {
       if (!u.alive) continue; const D = dist(u.x, u.z, x, z); if (D > r * 2.4 + 12 + (u.d.ship || u.d.bld ? u.d.len / 2 : 0)) continue;
       if (u.d.bld && !u.afloat) { const h = rectDist(u.b, x, z); if (h > r) continue; this.damage(u, (o.ship ? o.ship * 1.3 : dmg * (1 - h / r * .8) * (r > 8 ? 1.5 : .7)) * (u.d.hard ? .4 : 1), by); continue; }
       if (u.d.ship || u.afloat) { const h = this.hullDist(u, x, z); if (h > r) continue; u.hitT = this.t; const thin = u.d.arm[1] < 40; this.damage(u, h < .8 ? (o.ship ? o.ship * (o.pen > u.d.arm[1] * this.rnd(.8, 1.2) ? 1 : .4) : dmg * (thin ? .75 : .4)) * this.rnd(.8, 1.2) : dmg * (1 - h / r) * (u.d.light ? .5 : thin ? .16 : .06), by); if (u.alive && h < .8 && this.r() < .3) u.fire = 8; continue; }
@@ -365,11 +368,11 @@ export class Sim {
       else if (D < r + 1.5) { const k = 1 - D / (r + 1.5), a = u.d.arm[2]; u.hitT = this.t; if (u.decoy) this.damage(u, 99, by); else this.damage(u, dmg * k * (u.d.light ? .7 : a > 60 ? .28 : .4), by); if (u.alive && k > .5 && this.r() < .3) u.track = 10; }
     }
     if (r >= 3 && this.map.hAt(x, z) > -.4 && !wet && !onBridge(x, z) && !o.y) this.crater(x, z, r);
-    for (const b of this.map.buildings) if (b.state < 2 && !b.st) { const D = dist(b.x, b.z, x, z) - Math.min(b.w, b.d) / 2; if (D < r * .9) { b.hp -= dmg * clamp(1 - D / (r * .9)) * (r > 7 ? 1.6 : r > 3 ? .8 : .4); const ns = b.hp <= 0 ? 2 : b.hp < b.maxhp * .5 ? 1 : 0; if (ns > b.state) { b.state = ns; this.ver++; this.ev('building', { b }); if (ns === 2) { if (b.occ) { const u = b.occ; for (const m of u.men) if (m.alive && this.r() < .55) this.hurt(u, m, 200, by, { x, z }, .6); if (u.alive) { stampBuilding(this.map, b, 1); this.leave(u); this.settle(u); } } stampBuilding(this.map, b, 1); dilate(this.map); } } } }
+    for (const b of this.map.buildings) if (b.state < 2 && !b.st) { const D = dist(b.x, b.z, x, z) - Math.min(b.w, b.d) / 2; if (D < r * .9) { b.hp -= dmg * clamp(1 - D / (r * .9)) * (r > 7 ? 1.6 : r > 3 ? .8 : .4); const ns = b.hp <= 0 ? 2 : b.hp < b.maxhp * .5 ? 1 : 0; if (ns > b.state) { b.state = ns; this.touch(b.x, b.z); this.ev('building', { b }); if (ns === 2) { if (b.occ) { const u = b.occ; for (const m of u.men) if (m.alive && this.r() < .55) this.hurt(u, m, 200, by, { x, z }, .6); if (u.alive) { stampBuilding(this.map, b, 1); this.leave(u); this.settle(u); } } stampBuilding(this.map, b, 1); dilate(this.map); this.gv++; } } } }
     const c = Math.ceil(r / GC); if (r > 2.2) for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) { const L = this.map.cellObj[cellIdx(x + i * GC, z + j * GC)]; if (L) for (const q of L) if (q.alive && dist(q.x, q.z, x, z) < r * (q.k === 'tree' ? .42 : q.k === 'hedge' ? .5 : .6) && this.r() < .85) this.flatten(q, atan2(q.x - x, q.z - z), 'blast'); }
   }
   flatten(o, dir, how) { // hedge, wall, tree or sandbags destroyed: open the cell
-    o.alive = 0; this.ver++; this.ev('flatten', { o, dir, how }); const G = this.map.grid, q = o.cell; if ((this.map.cellObj[q] || []).some(p => p.alive) || G.kind[q] === 2 && o.k === 'tree' && this.map.inCopse(o.x, o.z)) return; if (G.kind[q] === 7) return; for (const w of o.k === 'wire' ? [q, cellIdx(o.x + cos(o.rot) * 1.3, o.z - sin(o.rot) * 1.3), cellIdx(o.x - cos(o.rot) * 1.3, o.z + sin(o.rot) * 1.3)] : [q]) if (G.kind[w] !== 3) { G.kind[w] = 0; G.block[w] = 0; G.cover[w] = 1; setCost(G, w, 1.1, 1.6, 1.2); }
+    o.alive = 0; this.touch(o.x, o.z); this.ev('flatten', { o, dir, how }); const G = this.map.grid, q = o.cell; if ((this.map.cellObj[q] || []).some(p => p.alive) || G.kind[q] === 2 && o.k === 'tree' && this.map.inCopse(o.x, o.z)) return; if (G.kind[q] === 7) return; for (const w of o.k === 'wire' ? [q, cellIdx(o.x + cos(o.rot) * 1.3, o.z - sin(o.rot) * 1.3), cellIdx(o.x - cos(o.rot) * 1.3, o.z + sin(o.rot) * 1.3)] : [q]) if (G.kind[w] !== 3) { G.kind[w] = 0; G.block[w] = 0; G.cover[w] = 1; setCost(G, w, 1.1, 1.6, 1.2); }
   }
   crater(x, z, r) {
     const R = r * .62, D = r * .15, H = this.map.H, gx = (x + HALF) / HC, gz = (z + HALF) / HC, k = Math.ceil(R * 1.7 / HC) + 1, i0 = Math.max(1, Math.floor(gx - k)), i1 = Math.min(HS - 1, Math.ceil(gx + k)), j0 = Math.max(1, Math.floor(gz - k)), j1 = Math.min(HS - 1, Math.ceil(gz + k));
@@ -390,7 +393,7 @@ export class Sim {
         const q = cellIdx(u.x, u.z), c = this.costGrid(u)[q] || 2, wet = G.water[q] && !onBridge(u.x, u.z), slope = (this.map.ground(u.x + sin(u.hd) * 3, u.z + cos(u.hd) * 3) - this.map.ground(u.x, u.z)) / 3 * (rev ? -1 : 1); u.hd = turnTo(u.hd, rev ? a + Math.PI : a, d.turn * DT * (d.light ? clamp(Math.abs(u.spd) / 3, .35, 1) : 1));
         const k = d.light ? clamp(1.25 - Math.abs(df) * .8, .25, 1) : Math.abs(df) > .9 ? 0 : 1 - Math.abs(df) * .7; want = d.spd * (this.side[u.team].tech.engines ? 1.12 : 1) * (rev ? .5 : 1) * k / clamp(c, .85, 2.4) * (wet ? .5 : 1) * clamp(1 - slope * 1.4, .4, 1.15); { const wd = dist(u.x, u.z, tx, tz), nw = u.path[u.pi + 1]; if (!nw) want = Math.min(want, 1.2 + wd * .7); else { const bend = Math.abs(angDiff(atan2(tx - u.x, tz - u.z), atan2(nw[0] - tx, nw[1] - tz))); want = Math.min(want, 2.2 + wd * .55 + d.spd * Math.max(0, 1 - bend * 1.1)); } }
         // yield to a friend directly ahead
-        const fx = u.x + sin(a) * 6.5, fz = u.z + cos(a) * 6.5; for (const o of this.units) if (o !== u && o.alive && !o.men && !o.boat && !o.d.bld && o.team === u.team && dist(o.x, o.z, fx, fz) < 4.2) { if (!o.moving && !o.want) { this.nudge(o, cos(a) * .12, -sin(a) * .12); want *= .5; } else if (o.id < u.id) want *= .35; }
+        const fx = u.x + sin(a) * 6.5, fz = u.z + cos(a) * 6.5; for (const o of this.solid.at(fx, fz, 4.2)) if (o !== u && o.alive && !o.men && !o.boat && o.team === u.team && dist(o.x, o.z, fx, fz) < 4.2) { if (!o.moving && !o.want) { this.nudge(o, cos(a) * .12, -sin(a) * .12); want *= .5; } else if (o.id < u.id) want *= .35; }
       }
     } else if (u.faceHd != null && !engaged && u.track <= 0) { u.hd = turnTo(u.hd, u.faceHd, d.turn * DT); }
     u.spd += clamp(want - u.spd, -7 * DT, (d.light ? 5 : 3) * DT); const sp = u.spd;
@@ -406,7 +409,7 @@ export class Sim {
   gunnery(u) {
     const d = u.d; u.scan -= DT; if (u.scan <= 0) { u.scan = .45; this.acquire(u); if (u.tgtV || (u.lastHitBy && this.t - u.hitT < 8 && !u.lastHitBy.men && !u.lastHitBy.d.ship)) { const e = u.tgtV || u.lastHitBy; u.hull = this.hullDown(u, e.x, e.z); } else u.hull = false; }
     for (const k of ['tgt', 'tgtV']) if (u[k] && (!u[k].alive || !u[k].seen[u.team])) u[k] = null;
-    if (!d.bld) this.heal(u); if (u.decoy) { if (this.tick % 10 === 0) for (const e of this.units) if (e.alive && e.team !== u.team && dist(e.x, e.z, u.x, u.z) < 36) { this.damage(u, 99, e); break; } u.th = turnTo(u.th, u.hd, .5 * DT); return; }
+    if (!d.bld) this.heal(u); if (u.decoy) { if (this.tick % 10 === 0) for (const e of this.near.at(u.x, u.z, 36)) if (e.alive && e.team !== u.team && dist(e.x, e.z, u.x, u.z) < 36) { this.damage(u, 99, e); break; } u.th = turnTo(u.th, u.hd, .5 * DT); return; }
     let e = u.tgtV || u.tgt; const mainAT = WEAPONS[d.w[0]].kind === 'shell'; if (!mainAT) e = u.tgt && foot(u.tgt) ? u.tgt : u.tgtV && soft(u.tgtV) ? u.tgtV : null; if (u.force?.alive && u.force.seen[u.team]) e = u.force;
     const hold = u.hold && !u.force && (this.t - u.hitT > 3 || u.hitT < 0) && this.nearestEnemyDist(u) > 50; if (!e || hold) { u.th = turnTo(u.th, u.hd, (d.turret || 1) * .6 * DT); return; }
     const a = atan2(e.x - u.x, e.z - u.z); if (d.turret) u.th = turnTo(u.th, a, d.turret * DT); else { const df = angDiff(u.hd, a); u.th = u.hd + clamp(df, -d.arc, d.arc); if (Math.abs(df) > d.arc * .7 && !u.moving && u.track <= 0) u.hd = turnTo(u.hd, a, d.turn * .8 * DT); }
@@ -451,10 +454,10 @@ export class Sim {
   hullDist(u, x, z) { const h = (u.d.len - u.d.beam) / 2, s = sin(u.hd), c = cos(u.hd), f = clamp((x - u.x) * s + (z - u.z) * c, -h, h); return dist(x, z, u.x + s * f, u.z + c * f) - u.d.beam / 2; }
   acquireShip(u) {
     const main = WEAPONS[u.d.w[0]], mr = Math.max(...u.d.w.map(w => WEAPONS[w].range)), sr = Math.max(...u.d.w.map(w => WEAPONS[w].kind === 'bullet' ? WEAPONS[w].range : 0)); let bv = null, vs = -9, bi = null, bs = -9;
-    for (const e of this.units) {
-      if (!e.alive || e.team === u.team || !e.seen[u.team]) continue; const d = dist(u.x, u.z, e.x, e.z); if (d > mr + 3 || !this.los(u.x, u.z, u.d.eye, e.x, e.z, eyeOf(e), e.garr || e.b)) continue;
-      let s = 1.6 - d / mr + (e === u.force ? 9 : 0) + (e.d.ship ? (e.d.light ? .7 : 1.1) + (1 - e.hp / e.maxhp) * .5 : e.boat ? .9 : e.d.bld ? (e.d.key === 'coastal' ? 1 : e.d.w.length ? .3 : -.2) : foot(e) ? .1 : .35); if (main.kind === 'torp' && !(e.afloat || e.d.ship && !e.d.light)) s -= 2; if (s > vs) { vs = s; bv = e; }
-      if (d < sr && (foot(e) || soft(e))) { const k = 1.2 - d / sr + (e.d.icon === 'tb' ? 1.2 : e.boat ? .8 : 0) + (e === u.force ? 9 : 0); if (k > bs) { bs = k; bi = e; } }
+    for (const e of this.foes[u.team]) {
+      if (!e.alive || !e.seen[u.team]) continue; const d = dist(u.x, u.z, e.x, e.z); if (d > mr + 3) continue;
+      let s = 1.6 - d / mr + (e === u.force ? 9 : 0) + (e.d.ship ? (e.d.light ? .7 : 1.1) + (1 - e.hp / e.maxhp) * .5 : e.boat ? .9 : e.d.bld ? (e.d.key === 'coastal' ? 1 : e.d.w.length ? .3 : -.2) : foot(e) ? .1 : .35), k = -9; if (main.kind === 'torp' && !(e.afloat || e.d.ship && !e.d.light)) s -= 2; if (d < sr && (foot(e) || soft(e))) k = 1.2 - d / sr + (e.d.icon === 'tb' ? 1.2 : e.boat ? .8 : 0) + (e === u.force ? 9 : 0);
+      if (s <= vs && k <= bs || !this.los(u.x, u.z, u.d.eye, e.x, e.z, eyeOf(e), e.garr || e.b)) continue; if (s > vs) { vs = s; bv = e; } if (k > bs) { bs = k; bi = e; }
     }
     u.tgtV = bv; u.tgt = bi;
   }

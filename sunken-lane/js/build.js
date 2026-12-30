@@ -51,7 +51,7 @@ export const Build = {
     const d = BUILDS[key], prov = key === 'fleet' ? this.map.def.fleetMakes : null, b = { type: key, x, z, rot, w: d.bw, d: d.bd, h: d.bh, r: 0, hp: 1e9, maxhp: 1e9, seed: this.uid * 7, state: 0, occ: null, i: this.map.buildings.length, own: t, hard: d.hard, st: 1 };
     const u = { id: this.uid++, d, type: d.id, team: t, x, z, px: x, pz: z, hd: rot, phd: rot, th: rot, pth: rot, alive: true, order: null, queue: [], path: null, pi: 0, spd: 0, sup: 0, tgt: null, tgtV: null, force: null, hold: false, kills: 0, born: this.t, moving: false, seen: [false, false], seenT: [-9, -9], known: [t === 0, t === 1], hitT: -99, still: 9, stuck: 0, scan: this.rnd(.5), garr: null, boat: null, hp: (done ? 1 : .12) * d.hp * (this.side[t].tech.concrete ? 1.35 : 1), maxhp: d.hp * (this.side[t].tech.concrete ? 1.35 : 1), prog: done ? 1 : 0, line: [], makes: prov || d.makes, rally: null, track: 0, fire: 0, guns: (d.w || []).map(w => ({ w, cd: 1, th: 0, n: 0 })), b, afloat: !!d.afloat };
     if (!d.afloat) {
-      b.unit = u; this.map.buildings.push(b); this.flat(b); for (const q of buildingCells(b)) for (const o of this.map.cellObj[q] || []) if (o.alive) { o.alive = 0; this.ev('flatten', { o, dir: 0, how: 'clear' }); } stampBuilding(this.map, b, 0); dilate(this.map); this.ver++;
+      b.unit = u; this.map.buildings.push(b); this.flat(b); for (const q of buildingCells(b)) for (const o of this.map.cellObj[q] || []) if (o.alive) { o.alive = 0; this.ev('flatten', { o, dir: 0, how: 'clear' }); } stampBuilding(this.map, b, 0); dilate(this.map); this.gv++; this.touch(b.x, b.z);
       for (const m of this.units) if (m.alive && m.men && !m.boat && !m.garr && inside(b, m.x, m.z, 1)) { [m.x, m.z] = this.nearestOpen(m.x, m.z, m); this.settle(m); }
     }
     this.units.push(u); this.ev('raise', { u }); return u;
@@ -83,7 +83,7 @@ export const Build = {
   lay(t, key, p) { // one finished piece of trench, wire and so on
     const G = this.map.grid, q = cellIdx(p.x, p.z); if (!G.inf[q] || G.kind[q] === 3) return; const o = { x: p.x, z: p.z, rot: p.rot + (t ? Math.PI : 0), k: key === 'hogs' ? 'hog' : key, alive: 1, team: t, cell: q };
     if (key === 'mines') { o.id = this.uid++; this.mines.push(o); this.ev('laid', { o }); return; }
-    if (key === 'trench') { this.trench(p); this.ev('laid', { o }); return; } (this.map.cellObj[q] ||= []).push(o); this.ver++;
+    if (key === 'trench') { this.trench(p); this.ev('laid', { o }); return; } (this.map.cellObj[q] ||= []).push(o); this.touch(p.x, p.z);
     if (key === 'bags') { G.kind[q] = 4; G.block[q] = Math.max(G.block[q], 1); G.cover[q] = Math.max(G.cover[q], 2); setCost(G, q, Math.max(1.5, G.inf[q]), 0, G.tank[q] ? Math.max(3, G.tankW[q]) : 0); }
     if (key === 'hogs') { G.kind[q] = 4; G.cover[q] = Math.max(1, G.cover[q]); setCost(G, q, Math.max(1.3, G.inf[q]), 0, 0); }
     if (key === 'wire') { const c = cos(p.rot), s = sin(p.rot); for (const d of [-1.3, 0, 1.3]) { const r = cellIdx(p.x + c * d, p.z - s * d); if (!G.inf[r] || G.kind[r] === 3) continue; G.kind[r] = 8; setCost(G, r, 9, 0, G.tank[r] ? Math.max(1.6, G.tankW[r]) : 0); if (r !== q) (this.map.cellObj[r] ||= []).push(o); } } this.ev('laid', { o });
@@ -91,7 +91,7 @@ export const Build = {
   trench(p) {
     const H = this.map.H, D = this.map.dug ||= new Float32Array(HV * HV), c = cos(p.rot), s = sin(p.rot), i0 = Math.max(1, Math.floor((p.x - 5 + HALF) / HC)), i1 = Math.min(HS - 1, Math.ceil((p.x + 5 + HALF) / HC)), j0 = Math.max(1, Math.floor((p.z - 5 + HALF) / HC)), j1 = Math.min(HS - 1, Math.ceil((p.z + 5 + HALF) / HC));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = i * HC - HALF - p.x, dz = j * HC - HALF - p.z, u = Math.max(0, Math.abs(dx * c - dz * s) - 1.5), v = Math.abs(dx * s + dz * c), r = hypot(u, v), q = j * HV + i, o = r < 1.7 ? -DIG * (1 - smoothstep(.75, 1.7, r)) : u < .6 ? .3 * (1 - smoothstep(1.7, 3.2, r)) : 0, n = D[q] < 0 ? Math.min(D[q], o) : o < 0 ? o : Math.max(D[q], o); H[q] += n - D[q]; D[q] = n; }
-    const G = this.map.grid; for (let k = -1.4; k <= 1.41; k += 1.4) { const q = cellIdx(p.x + c * k, p.z - s * k); if (!G.inf[q] || G.kind[q] === 3) continue; G.kind[q] = 7; G.block[q] = 0; G.cover[q] = 3; setCost(G, q, 1.05, 2.4, Math.max(1.7, G.tank[q])); } this.ver++; this.ev('ground', { i0, i1, j0, j1, p });
+    const G = this.map.grid; for (let k = -1.4; k <= 1.41; k += 1.4) { const q = cellIdx(p.x + c * k, p.z - s * k); if (!G.inf[q] || G.kind[q] === 3) continue; G.kind[q] = 7; G.block[q] = 0; G.cover[q] = 3; setCost(G, q, 1.05, 2.4, Math.max(1.7, G.tank[q])); } this.touch(p.x, p.z); this.ev('ground', { i0, i1, j0, j1, p });
   },
   sweep() { // mines go off, or are found by engineers
     for (let i = this.mines.length - 1; i >= 0; i--) { const m = this.mines[i]; for (const u of this.units) { if (!u.alive || u.team === m.team || u.d.bld || u.d.ship || u.boat || u.garr) continue; const d = dist(u.x, u.z, m.x, m.z); if (u.d.icon === 'eng' ? d < 9 : d < (u.men ? 2 : 2.7)) { this.mines.splice(i, 1); m.alive = 0; this.ev('mine', { m, found: u.d.icon === 'eng' }); if (u.d.icon !== 'eng') { this.boom(m.x, m.z, 4.4, u.men ? 120 : 190, 40, m.team, null, {}); if (u.alive && !u.men) u.track = 14; } break; } } }
@@ -111,7 +111,7 @@ export const Build = {
   },
   collapse(u, by) { // the building is gone
     const b = u.b; this.lose(u.team, (u.d.lose ?? 10) * (.3 + .7 * u.prog)); if (by) { by.kills++; this.side[by.team].killed++; } this.side[u.team].blds = (this.side[u.team].blds || 0) + 1; this.ev('collapse', { u, by }); if (u.afloat) return;
-    if (b.occ) { const o = b.occ; for (const m of o.men) if (m.alive && this.r() < .5) this.hurt(o, m, 200, null, { x: u.x, z: u.z }, .6); b.state = 2; stampBuilding(this.map, b, 1); if (o.alive) { this.leave(o); this.settle(o); } } b.state = 2; stampBuilding(this.map, b, 1); dilate(this.map); this.ver++;
+    if (b.occ) { const o = b.occ; for (const m of o.men) if (m.alive && this.r() < .5) this.hurt(o, m, 200, null, { x: u.x, z: u.z }, .6); b.state = 2; stampBuilding(this.map, b, 1); if (o.alive) { this.leave(o); this.settle(o); } } b.state = 2; stampBuilding(this.map, b, 1); dilate(this.map); this.gv++; this.touch(b.x, b.z);
   },
 };
 const DT_ = 1 / 15;

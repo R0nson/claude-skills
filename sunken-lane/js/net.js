@@ -6,7 +6,7 @@
 import { NATIONS } from './data.js';
 import { MAPS } from './map.js';
 
-export const PROTO = 3, TURN = 2, MAXP = 4;
+export const PROTO = 4, TURN = 2, MAXP = 4;
 const now = () => performance.now(), enc = new TextEncoder(), size = o => enc.encode(JSON.stringify(o)).length;
 
 // ---------------------------------------------------------------- transports: {me, set(patch), leave(), onpeers(list), onstate(bool)}
@@ -18,7 +18,7 @@ class Tabs { // same browser, for trying things out
   leave() { this.b(); clearInterval(this.i); this.c.close(); removeEventListener('pagehide', this.b); }
 }
 class Relay { // the WebSocket relay in server.mjs, used when the game is self-hosted
-  static open(code) { return new Promise((ok, no) => { const r = new Relay(); r.p = {}; r.L = new Map(); const w = r.w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay/${code}`), t = setTimeout(() => { w.close(); no(new Error('No answer from the server')); }, 6000); w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.full) { clearTimeout(t); return no(new Error('That game is full')); } if (m.me) { clearTimeout(t); r.me = m.me; for (const [k, p] of m.peers) r.L.set(k, p); ok(r); } else if (m.gone) r.L.delete(m.gone); else if (m.id) r.L.set(m.id, m.p); r.tell(); }; w.onerror = () => { clearTimeout(t); no(new Error('No multiplayer server here')); }; w.onclose = () => r.onstate?.(false); }); }
+  static open(code) { return new Promise((ok, no) => { const r = new Relay(); r.p = {}; r.L = new Map(); const w = r.w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay/${code}`), t = setTimeout(() => { w.close(); no(new Error('No answer from the server')); }, 6000); w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.full) { clearTimeout(t); return no(new Error('That game is full')); } if (m.me) { clearTimeout(t); r.me = m.me; for (const [k, p] of m.peers) r.L.set(k, p); ok(r); } else if (m.gone) r.L.delete(m.gone); else if (m.id) r.L.set(m.id, m.p); r.tell(); }; w.onerror = () => { clearTimeout(t); no(new Error('No multiplayer server here')); }; w.onclose = () => { r.ok = false; r.dead = true; r.onstate?.(false); }; }); }
   set(patch) { merge(this.p, patch); if (!this.q) { this.q = 1; setTimeout(() => { this.q = 0; if (this.w.readyState === 1) this.w.send(JSON.stringify(this.p)); }, 15); } }
   tell() { this.onpeers?.([{ id: this.me, p: this.p, me: true }, ...[...this.L].map(([id, p]) => ({ id, p }))]); }
   leave() { this.w.onclose = null; this.w.close(); }
@@ -30,10 +30,11 @@ class Host { // the page is a Claude artifact: people the page is shared with ca
     try { await r.enter(); } catch (e) { throw new Error(WHY[e?.code] || 'Could not reach the other players. Try again'); } r.set({ k: r.me }); for (let i = 0; i < 80 && !r.in; i++) { await new Promise(f => setTimeout(f, 100)); r.tell(); } if (!r.in) { r.leave(); throw new Error('Could not join. ' + WHY.not_granted); } return r;
   }
   async enter() { // also used to come back when the room itself was lost
-    const n = this.n = await this.lobby.join(this.name); let over = false; const lost = e => { if (over || this.gone || this.n !== n) return; over = true; this.onstate?.(false); if (['upstream_error', 'limit_reached'].includes(e?.code)) this.again(1); };
-    this.off?.(); const a = n.onPeers(c => this.map(c.peers), lost), b = n.onConnection(v => { clearTimeout(this.ct); if (v) this.onstate?.(true); else this.ct = setTimeout(() => this.onstate?.(false), 2000); }, lost); this.off = () => { a(); b(); };
+    const n = this.n = await this.lobby.join(this.name); let over = false; const lost = e => { if (over || this.gone || this.n !== n) return; over = true; this.state(false); if (['upstream_error', 'limit_reached'].includes(e?.code)) this.again(1); else this.dead = true; };
+    this.off?.(); const a = n.onPeers(c => this.map(c.peers), lost), b = n.onConnection(v => { clearTimeout(this.ct); this.ok = v; if (v) this.onstate?.(true); else this.ct = setTimeout(() => this.onstate?.(false), 2000); }, lost); this.off = () => { a(); b(); };
   }
-  again(k) { setTimeout(async () => { if (this.gone) return; try { await this.enter(); await this.n.presence(this.p); this.onstate?.(true); } catch { if (k < 8) this.again(k + 1); } }, Math.min(8000, 700 * k)); }
+  state(v) { this.ok = v; this.onstate?.(v); }
+  again(k) { setTimeout(async () => { if (this.gone) return; try { await this.enter(); await this.n.presence(this.p); this.state(true); } catch { if (k < 8) this.again(k + 1); else this.dead = true; } }, Math.min(8000, 700 * k)); }
   map(L) { const M = new Map(); for (const q of L) { const k = q.presence?.k; if (typeof k !== 'string') continue; if (k === this.me) { this.in = true; continue; } if (!M.has(k) || M.get(k).at < q.updatedAt) M.set(k, { id: k, p: q.presence, at: q.updatedAt }); } this.onpeers?.([{ id: this.me, p: this.p, me: true }, ...M.values()]); }
   set(patch) { merge(this.p, patch); this.n.presence(patch).catch(e => { if (e?.code === 'invalid_argument') console.error('record refused', e.message); }); }
   tell() { this.map(this.n.peers()); }
@@ -69,8 +70,8 @@ export class Lobby {
 // Orders given now are stamped with a turn slightly in the future. A turn runs once every player's orders for it are known.
 export class Match {
   constructor(room, go, sim, team) {
-    Object.assign(this, { room, sim, team, id: go.id }); this.seats = go.s.map(s => ({ id: s.id, team: s.t ? 1 : 0, nm: str(s.nm, 18) || 'Player', n: -1, got: new Map(), up: s.id === room.me, live: true, seen: now(), ack: -1, sums: new Map() })); this.me = this.seats.find(s => s.id === room.me); this.turn = 0; this.sub = 0; this.box = []; this.mineQ = new Map(); this.sent = -1; this.delay = 3; this.rtt = 160; this.stamps = new Map(); this.paused = false; this.wait = 0; this.rate = 1; this.level = go.c.level; this.began = now(); this.sums = new Map(); this.drops = []; this.me.up = true;
-    room.set({ up: go.id, n: -1, q: [], a: {}, h: null, d: null, go: room.p.go || null }); this.commit(this.delay - 1);
+    Object.assign(this, { room, sim, team, id: go.id }); this.seats = go.s.map(s => ({ id: s.id, team: s.t ? 1 : 0, nm: str(s.nm, 18) || 'Player', n: -1, got: new Map(), up: s.id === room.me, live: true, seen: now(), ack: -1, sums: new Map(), old: [], said: {}, claim: null, end: null })); this.me = this.seats.find(s => s.id === room.me); this.turn = 0; this.sub = 0; this.box = []; this.mineQ = new Map(); this.sent = -1; this.delay = 3; this.rtt = 160; this.stamps = new Map(); this.paused = false; this.wait = 0; this.rate = 1; this.level = go.c.level; this.began = now(); this.sums = new Map(); this.me.up = true;
+    room.set({ up: go.id, n: -1, q: [], a: {}, h: null, x: null, go: room.p.go || null }); this.commit(this.delay - 1);
   }
   // ---- called by the game
   send(c) { this.box.push(c); }
@@ -82,10 +83,10 @@ export class Match {
     if (this.sub === 0 && !this.open()) return false; if (this.paused) { this.sub = 0; return true; } this.sub = (this.sub + 1) % TURN; S.step(); return true;
   }
   open() { // start the next turn if everyone's orders for it are here
-    const t = this.turn, all = this.seats.every(s => !s.live || s === this.me || s.up && s.n >= t); if (this.sent < t) this.commit(t + this.delay); if (!all) { this.wait ||= now(); this.late(); return false; } if (this.wait && now() - this.wait > 60) this.stall = now(); this.wait = 0;
+    const t = this.turn, all = this.seats.every(s => !s.live || s === this.me || s.end !== null && s.end <= t || s.up && s.n >= t); if (this.sent < t) this.commit(t + this.delay); if (!all) { this.wait ||= now(); this.late(); return false; } if (this.wait && now() - this.wait > 60) this.stall = now(); this.wait = 0;
     if (t % 30 === 0) { const h = this.sim.sum(); this.sums.set(t, h); for (const k of this.sums.keys()) if (k < t - 300) this.sums.delete(k); this.room.set({ h: [t, h] }); this.compare(); }
-    for (const d of this.drops) if (d.t <= t) this.drop(d.s);
-    for (const s of this.seats) { const L = s === this.me ? this.mineQ.get(t) : s.got.get(t); if (L) for (const c of L) this.run(s, c); s.got.delete(t); } this.turn = t + 1; this.commit(this.turn + this.delay - 1); this.pace(); return true;
+    for (const s of this.seats) if (s.live && s.end !== null && s.end <= t) this.drop(s);
+    for (const s of this.seats) { const L = s === this.me ? this.mineQ.get(t) : s.got.get(t); if (L) for (const c of L) this.run(s, c); if (L && s !== this.me) { s.old.push([t, L]); if (s.old[0][0] < t - 16) s.old.shift(); } s.got.delete(t); } this.turn = t + 1; this.commit(this.turn + this.delay - 1); this.pace(); return true;
   }
   run(s, c) { if (!Array.isArray(c)) return; if (c[0] === 'z') { this.paused = !!c[1]; this.onpause?.(this.paused, s.nm); return; } if (!s.live) return; try { this.sim.cmd(s.team, c); } catch (e) { console.warn('order skipped', e); } }
   // ---- my own orders
@@ -99,16 +100,30 @@ export class Match {
   }
   // ---- everyone else's record arrived
   peers(L) {
-    const ack = {}; let ch = 0; for (const s of this.seats) {
-      if (s === this.me) continue; const q = L.find(p => p.id === s.id); if (q) { s.seen = now(); s.here = true; const p = q.p || {}; if (p.up === this.id) { s.up = true; if (Array.isArray(p.q)) for (const e of p.q) if (Array.isArray(e) && Number.isInteger(e[0]) && e[0] > s.n && Array.isArray(e[1])) s.got.set(e[0], e[1]); if (Number.isInteger(p.n) && p.n > s.n && p.n < this.turn + 400) { s.n = p.n; ch = 1; } const a = p.a?.[this.me.id]; if (Number.isInteger(a) && a > s.ack) { s.ack = a; const t0 = this.stamps.get(a); if (t0) this.rtt += (now() - t0 - this.rtt) * .1; for (const k of this.stamps.keys()) if (k <= a) this.stamps.delete(k); }
-        if (Array.isArray(p.h)) { s.sums.set(p.h[0], p.h[1]); this.compare(); } if (Array.isArray(p.d)) for (const d of p.d) if (d && Number.isInteger(d.t) && this.seats[d.s] && !this.drops.some(k => k.s === d.s)) { this.drops.push({ s: d.s, t: d.t }); const g = this.seats[d.s]; for (const e of d.q || []) if (e[0] > g.n) g.got.set(e[0], e[1]); g.n = Math.max(g.n, d.t); } } } else s.here = false; ack[s.id] = s.n; }
-    if (ch) this.room.set({ a: ack });
+    if (this.out) return; const ack = {}; let ch = 0; for (const s of this.seats) {
+      if (s === this.me) continue; const q = L.find(p => p.id === s.id); s.here = !!q; if (q) { const p = q.p || {}; s.seen = now(); if (p.up === this.id) {
+        s.up = true; if (!s.claim) { if (Array.isArray(p.q)) for (const e of p.q) if (Array.isArray(e) && Number.isInteger(e[0]) && e[0] > s.n && Array.isArray(e[1])) s.got.set(e[0], e[1]); if (Number.isInteger(p.n) && p.n > s.n && p.n < this.turn + 400) { s.n = p.n; ch = 1; } }
+        const a = p.a?.[this.me.id]; if (Number.isInteger(a) && a > s.ack) { s.ack = a; const t0 = this.stamps.get(a); if (t0) this.rtt += (now() - t0 - this.rtt) * .1; for (const k of this.stamps.keys()) if (k <= a) this.stamps.delete(k); }
+        if (Array.isArray(p.h)) { s.sums.set(p.h[0], p.h[1]); this.compare(); }
+        if (s.live && !s.claim && p.x && typeof p.x === 'object') for (const [i, c] of Object.entries(p.x)) { const g = this.seats[i]; if (!g || g === s || !c || !Number.isInteger(c.n) || c.n > this.turn + 400) continue; if (g === this.me) { this.alone(); return; } if (!g.live) continue; s.said[i] = c.n; this.give(g, c); } } } ack[s.id] = s.n; }
+    if (ch) this.room.set({ a: ack }); this.settle();
+  }
+  // ---- a player is gone. Everyone left publishes the last turn they have from that player, takes over any newer one they
+  // see, and once all name the same turn the computer or a team mate goes on from there. No one moves past it before that.
+  give(g, c) {
+    const first = !g.claim, n = g.n; if (Array.isArray(c?.q)) for (const e of c.q) if (Array.isArray(e) && Number.isInteger(e[0]) && e[0] > n && Array.isArray(e[1])) g.got.set(e[0], e[1]); if (c) g.n = Math.max(n, c.n); if (!first && g.n === n) return;
+    g.claim = { n: g.n, q: [...g.old, ...[...g.got].filter(([k]) => k <= g.n)].filter(([k]) => k > g.n - 16) }; while (g.claim.q.length && size(g.claim.q) > 1200) g.claim.q.shift(); const x = {}; this.seats.forEach((s, i) => { if (s.claim) x[i] = s.claim; }); this.room.set({ x });
+  }
+  settle() { this.seats.forEach((g, i) => { if (g.claim && g.end === null && this.seats.every(s => s === this.me || !s.live || s.claim || s.said[i] === g.n)) g.end = g.n + 1; }); }
+  alone() { // the others went on without this player, or the connection is gone for good
+    if (this.out) return; this.out = true; this.room.set({ up: null }); for (const s of this.seats) if (s !== this.me) this.drop(s, true); this.onalone?.();
   }
   compare() { if (this.split) return; for (const s of this.seats) for (const [t, h] of s.sums) { const m = this.sums.get(t); if (m === undefined) { if (t < this.turn - 60) s.sums.delete(t); continue; } if (m !== h) { this.split = true; this.onsplit?.(s.nm, t); return; } s.sums.delete(t); } }
   // ---- someone is slow or gone
   missing() { return this.seats.filter(s => s.live && s !== this.me && !(s.up && s.n >= this.turn)); }
-  late() { // the first player still here decides when to go on without the missing one
-    const w = now() - this.wait, L = this.missing(); for (const s of L) { const gone = !s.here && now() - s.seen > 4000 || !s.up && now() - this.began > 120000 || w > (s.n < 9 ? 120000 : 25000); if (!gone) continue; const lead = this.seats.find(q => q.live && (q === this.me || q.here) && !L.includes(q)); if (lead !== this.me || this.drops.some(d => d.s === this.seats.indexOf(s))) continue; const d = { s: this.seats.indexOf(s), t: s.n + 1, q: [...s.got].filter(([k]) => k <= s.n).slice(-6) }; while (d.q.length && size(d.q) > 900) d.q.shift(); this.drops.push({ s: d.s, t: d.t }); s.n = Math.max(s.n, d.t); this.room.set({ d: [...(this.room.p.d || []), d].slice(-3) }); }
+  late() {
+    if (this.room.dead) return this.alone(); if (this.room.ok === false) { this.back = now(); if (now() - this.wait > 60000) this.alone(); return; } if (now() - (this.back || -1e9) < 6000) return; // my own line is down: do not blame the others
+    const w = now() - this.wait, miss = this.missing(), mute = s => this.seats.some((g, i) => g.claim && g.end === null && s.said[i] !== g.n); for (const s of this.seats) if (s !== this.me && s.live && !s.claim && (!s.here && now() - s.seen > 5000 || miss.includes(s) && !s.up && now() - this.began > 120000 || (miss.includes(s) || mute(s)) && w > (s.n < 9 ? 120000 : 25000))) this.give(s); this.settle();
   }
-  drop(i) { const s = this.seats[i]; if (!s?.live) return; s.live = false; this.paused = false; const ai = !this.seats.some(q => q.live && q.team === s.team); if (ai) this.sim.setAI(s.team, this.level); this.ondrop?.(s.nm, ai); }
+  drop(s, quiet) { if (!s.live) return; s.live = false; this.paused = false; const ai = !this.seats.some(q => q.live && q.team === s.team); if (ai) this.sim.setAI(s.team, this.level); if (!quiet) this.ondrop?.(s.nm, ai); }
 }

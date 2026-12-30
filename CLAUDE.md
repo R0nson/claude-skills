@@ -813,6 +813,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 ## Lessons
 
 - (Claude adds rules here)
+- For visual work, compare each model with real reference photos at close zoom before moving on; "good enough from the game camera" was corrected as not realistic enough.
+- Before calling a platform API from page code, read its full type definitions and test against a stand-in that follows them; do not infer callback shapes from the summary.
 
 ## Additional Resources
 

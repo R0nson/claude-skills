@@ -200,7 +200,8 @@ export class Sim {
     if (this.over) return; this.tick++; this.t += DT;
     for (let i = 0; i < this.pending.length; i++) if (this.pending[i].at <= this.t) { const p = this.pending.splice(i--, 1)[0]; p.f(); }
     for (let k = 0; k < 3 && this.pathQ.length; k++) { const u = this.pathQ.shift(); u.want = false; if (u.alive && u.order && u.order.x !== undefined) { u.path = this.path(u, u.order.x, u.order.z); u.pi = 0; u.moving = u.path.length > 0; if (!u.moving) this.next(u); else if (u.men) u.setupT = 0; } }
-    for (const u of this.units) if (u.alive) { u.px = u.x; u.pz = u.z; u.phd = u.hd; if (u.men) this.squad(u); else { u.pth = u.th; if (u.d.bld) this.structure(u); else if (u.d.ship) this.ship(u); else this.vehicle(u); } }
+    // turn about, so that neither side always acts first
+    const all = this.units, cnt = all.length, back = this.tick & 1; for (let i = 0; i < cnt; i++) { const u = all[back ? cnt - 1 - i : i]; if (!u.alive) continue; u.px = u.x; u.pz = u.z; u.phd = u.hd; if (u.men) this.squad(u); else { u.pth = u.th; if (u.d.bld) this.structure(u); else if (u.d.ship) this.ship(u); else this.vehicle(u); } }
     this.separate(); this.updateShells(); this.updateTorps(); this.updateVis();
     if (this.tick % 5 === 0) this.capture(DT * 5);
     this.smokes = this.smokes.filter(s => s.until > this.t); this.reveals = this.reveals.filter(s => s.until > this.t);

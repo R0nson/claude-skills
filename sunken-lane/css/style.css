@@ -127,3 +127,4 @@ claude-share,claude-people,claude-comment{--claude-color:var(--paper);--claude-b
 #hint .go{background:var(--red);color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .host{display:flex;gap:8px;justify-content:center}.host:not(:has(>:not([hidden]):defined)){display:none}
+@media (pointer:coarse){#hint button{min-height:44px;padding:0 16px}}

@@ -850,6 +850,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Look at each weather from several directions and close to the camera; wet fields looked like ice and near rain like white sticks.
 - After a fix for a fault seen in a picture, take the same picture again under the same conditions before calling it fixed; the orange glow on tank crews came back because the first fix treated a different cause.
 - Lay out all units of all nations on one sheet, type by type, before a release and compare along each row; an American howitzer card with a flamethrower jet in it had passed every single check.
+- After putting a service behind a host's proxy, send a flood from outside and compare the host's request log with who the service thinks is calling; ours counted the host's relays, so all players would have shared one limit.
+- Before telling the user what a hosted service will cost, read their current plan and usage; "covered by the plan" was wrong because other projects had already used it up.
 
 ## Additional Resources
 

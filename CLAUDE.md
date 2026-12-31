@@ -829,6 +829,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Never let a missing picture or symbol fall back to another unit's picture or an X, and do not show a unit without its own picture; keep a test that lists what is missing. A submarine card showed a mortar team, and bomber and battleship cards showed an X.
 - When asked to cover "vehicles", go through land, sea and air one by one; aircraft were left out of the first check.
 - After adding a unit the computer player can buy, count over a few normal battles whether it really buys and uses it; a rule about tanks had silently stopped it from ever building an airfield.
+- When a game or product covers a real period, write the complete list of its unit types (infantry, vehicles, ships, aircraft) at the start and check every faction against it; submarines, battleships, bombers and carriers were each added only after the user asked.
+- Judge a historical model by how it reads to a player as well as by its accuracy; a correct 1930s biplane was taken for a First World War plane.
 
 ## Additional Resources
 

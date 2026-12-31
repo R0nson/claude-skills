@@ -831,6 +831,13 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - After adding a unit the computer player can buy, count over a few normal battles whether it really buys and uses it; a rule about tanks had silently stopped it from ever building an airfield.
 - When a game or product covers a real period, write the complete list of its unit types (infantry, vehicles, ships, aircraft) at the start and check every faction against it; submarines, battleships, bombers and carriers were each added only after the user asked.
 - Judge a historical model by how it reads to a player as well as by its accuracy; a correct 1930s biplane was taken for a First World War plane.
+- Derive a test's file list from the code; the name-clash check had a typed-in list and missed a new module.
+- When a rule adds a new event, check that the graphics handle it; self-propelled guns fired without flash or sound because nothing drew the event.
+- After adding unit types, run saved games, lockstep and headless battles on every map before calling the rules done; new gun crews without a formation entry stopped a quarter of the battles.
+- After merging helper branches, start the game once and run the import test; two branches used the same file name and one silently replaced the other.
+- Give test step files full paths; a file of the same name in another folder was run instead and looked like a frozen game.
+- Clear the scene (ships, particles) between two card photographs and look at every picture; three torpedo-bomber cards showed a battleship.
+- Never put a line comment inside a one-line statement; it swallows the rest of the line.
 
 ## Additional Resources
 

@@ -859,6 +859,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - When a row of tabs or buttons gets one more entry, look at it again in every language and at phone width; the fifth tab cut off German, Spanish and Russian words.
 - Look at a new building right after it goes up, not only at its rules; the decoy building stood in flames because its walls grew and its health did not.
 - Before writing a new file, check that no file of that name exists; the division dialog overwrote the file with half of all unit data.
+- Before believing a balance test, check the test itself: every pair must play both sides and every battle needs its own random draw; strong nations always placed in the south looked like a strong side.
+- Record what the packed program really asks of the network before a release; Chromium was fetching a spelling dictionary from Google although spell checking was off for the window.
+- Check order-button labels and key names in every language at normal window width; the German word for a key covered the symbol.
 
 ## Additional Resources
 

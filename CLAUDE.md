@@ -854,6 +854,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before telling the user what a hosted service will cost, read their current plan and usage; "covered by the plan" was wrong because other projects had already used it up.
 - Take a stand-in out of the code, not only out of the finished screens, and never show the user a picture with one in it; the X for a missing symbol came back on the new Ruses button.
 - Look at a count badge together with its label at real size; the "2" covered the end of the word "Ruses".
+- When furniture or props stand in a scene, set the scale from the thing people know (phone, mug, chair) and check table width against it; a four-metre map table made everything on it look like toys.
 
 ## Additional Resources
 

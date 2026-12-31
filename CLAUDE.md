@@ -858,6 +858,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before giving a new order a short code, check that the connection layer does not already use it; playing a ruse in multiplayer would have paused the battle, and a test now compares both lists.
 - When a row of tabs or buttons gets one more entry, look at it again in every language and at phone width; the fifth tab cut off German, Spanish and Russian words.
 - Look at a new building right after it goes up, not only at its rules; the decoy building stood in flames because its walls grew and its health did not.
+- Before writing a new file, check that no file of that name exists; the division dialog overwrote the file with half of all unit data.
 
 ## Additional Resources
 

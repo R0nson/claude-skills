@@ -847,6 +847,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Test a battle with a player who does nothing for two minutes on every kind of map; at sea the whole fleet was lost within a minute.
 - Click every tool of an editing mode with the real mouse on your own units as well as the enemy's; the sandbox's Remove tool ignored your own side.
 - A test that counts events must count one action by one unit; a second attack run and other ships were counted as faults.
+- Look at each weather from several directions and close to the camera; wet fields looked like ice and near rain like white sticks.
+- After a fix for a fault seen in a picture, take the same picture again under the same conditions before calling it fixed; the orange glow on tank crews came back because the first fix treated a different cause.
 
 ## Additional Resources
 

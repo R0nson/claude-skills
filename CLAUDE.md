@@ -839,6 +839,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Clear the scene (ships, particles) between two card photographs and look at every picture; three torpedo-bomber cards showed a battleship.
 - Never put a line comment inside a one-line statement; it swallows the rest of the line.
 - After changing shared shader code, search the browser log for "Shader Error" and look at every effect that uses it; the water columns of near misses had vanished unnoticed.
+- Before a final render of a set of menu pictures, put all of them side by side on one sheet and look for a repeated place, light or subject; three scenes shared one wall and church.
+- Never keep a label read back from the page as the original text; after a change of language the battle tabs stayed in the previous one.
+- When checking translated screens, serve the real web fonts of that script to the test browser; a wide stand-in font reported labels as too long that fit.
 
 ## Additional Resources
 

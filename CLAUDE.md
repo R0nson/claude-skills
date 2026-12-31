@@ -838,6 +838,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Give test step files full paths; a file of the same name in another folder was run instead and looked like a frozen game.
 - Clear the scene (ships, particles) between two card photographs and look at every picture; three torpedo-bomber cards showed a battleship.
 - Never put a line comment inside a one-line statement; it swallows the rest of the line.
+- After changing shared shader code, search the browser log for "Shader Error" and look at every effect that uses it; the water columns of near misses had vanished unnoticed.
 
 ## Additional Resources
 

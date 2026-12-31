@@ -825,6 +825,10 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Design a menu screen as a whole picture (real game scenes, one large focus, clear steps) before wiring its choices; adding more boxes, dropdowns and stand-in symbols to a form was corrected as looking cheap.
 - Give every test run its own output files and stop the previous run first, then check the times of the pictures; pictures from an old run were nearly reported as the new screen.
 - Write PLACEHOLDER across any stand-in picture in a layout test, and give each choice in a menu its own place, light and subject; one test picture repeated for six modes was seen as the finished menu.
+- Build worn gear (helmets, caps, packs) to measured museum sizes and put it beside real photos from the same angle, checking height above the eyes and width against the head; helmets were corrected twice, first for covering the eyes, then for being too tall and wide.
+- Never let a missing picture or symbol fall back to another unit's picture or an X, and do not show a unit without its own picture; keep a test that lists what is missing. A submarine card showed a mortar team, and bomber and battleship cards showed an X.
+- When asked to cover "vehicles", go through land, sea and air one by one; aircraft were left out of the first check.
+- After adding a unit the computer player can buy, count over a few normal battles whether it really buys and uses it; a rule about tanks had silently stopped it from ever building an airfield.
 
 ## Additional Resources
 

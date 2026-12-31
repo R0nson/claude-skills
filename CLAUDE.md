@@ -842,6 +842,11 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before a final render of a set of menu pictures, put all of them side by side on one sheet and look for a repeated place, light or subject; three scenes shared one wall and church.
 - Never keep a label read back from the page as the original text; after a change of language the battle tabs stayed in the previous one.
 - When checking translated screens, serve the real web fonts of that script to the test browser; a wide stand-in font reported labels as too long that fit.
+- After packing picture sheets again, reopen the test page before judging pictures; an old index with a new sheet shows the wrong ones.
+- Find the cause of a fault in a picture (look from the side, remove one thing) before changing code; beams blamed on tank obstacles were a tree trunk at the camera.
+- Test a battle with a player who does nothing for two minutes on every kind of map; at sea the whole fleet was lost within a minute.
+- Click every tool of an editing mode with the real mouse on your own units as well as the enemy's; the sandbox's Remove tool ignored your own side.
+- A test that counts events must count one action by one unit; a second attack run and other ships were counted as faults.
 
 ## Additional Resources
 

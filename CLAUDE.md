@@ -855,6 +855,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Take a stand-in out of the code, not only out of the finished screens, and never show the user a picture with one in it; the X for a missing symbol came back on the new Ruses button.
 - Look at a count badge together with its label at real size; the "2" covered the end of the word "Ruses".
 - When furniture or props stand in a scene, set the scale from the thing people know (phone, mug, chair) and check table width against it; a four-metre map table made everything on it look like toys.
+- Before giving a new order a short code, check that the connection layer does not already use it; playing a ruse in multiplayer would have paused the battle, and a test now compares both lists.
+- When a row of tabs or buttons gets one more entry, look at it again in every language and at phone width; the fifth tab cut off German, Spanish and Russian words.
+- Look at a new building right after it goes up, not only at its rules; the decoy building stood in flames because its walls grew and its health did not.
 
 ## Additional Resources
 

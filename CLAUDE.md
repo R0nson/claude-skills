@@ -941,6 +941,10 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Check the direction of a light with a pole and its shadow, not by a formula; the trial scene's sun stood on the wrong side in every preview.
 - Before judging a model in a preview, check that the preview uses every picture of its surface (colour, relief, roughness); soldiers looked like plastic for days because the relief was not connected.
 - Look at every moving part in its resting position too; the bridge layers' launching arms were buried in the hull and the bridge hung in the air.
+- After a picture tool filters out thin parts, compare old and new symbols side by side; the half-tracks had lost their tracks.
+- Before a release, count the files against the limits of the place they go to; the game page allows 512 and the new version had 562.
+- When a test reads the page after a reload, mark the old page and wait for the mark to go; the test read the old page in its last moment and looked like a broken update.
+- After changing a light or exposure setting, measure the brightness of the picture before and after; old copies of the settings had piled up and the change did nothing.
 
 ## Additional Resources
 

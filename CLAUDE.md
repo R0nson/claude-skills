@@ -954,6 +954,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Let the camera come to rest before comparing two pictures in a test.
 - A compiled function that is cached must not use a global value that changes between runs.
 - Rising smoke in a closed simulation box pushes air back down beside it and swells into a balloon; let air rise through the box.
+- When asked to improve one kind of effect, list every event the rules can send and every place that draws smoke, fire or water at the start and check them all; ships, crashes, torpedoes, depth charges, flak and the flames of fires were each found only after the user asked.
+- When a list of films or layers grows, search the shader for conditions like "greater than the last number"; two new films would have been played as the endless smoke column.
+- Do not let the speed of a looping film depend on a value that changes (size, strength); multiplied by the time of the whole battle a tiny change makes it jump.
 
 ## Additional Resources
 

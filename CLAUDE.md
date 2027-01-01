@@ -869,6 +869,16 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Check order-button labels and key names in every language at normal window width; the German word for a key covered the symbol.
 - A map is not done when its ground and houses are right: dress every battlefield (shell holes, wrecks, rubble, stones, scrub, and the things the place is known for) and look at it from camera height 60 to 120 before showing a picture; the user called the historic maps bare.
 - When writing a list of famous events for a product, check it against the best known ones first; Pearl Harbor was missing from the historic battles until the user asked.
+- Every historic battlefield needs its real defences, buildings, roads and landmarks (bunkers, casemates, villas, churches, paved roads, ditches, airfields) from a sourced list, placed where they stood; generic pillboxes, houses and dirt tracks were not enough.
+- Compare the map of a famous place with its real ground from the player's first view: at Omaha tanks could climb the bluff anywhere, but in 1944 vehicles could only leave through the draws.
+- Look at the trees of every season and country from camera height; Bastogne in December stood full of leafy trees, and its spruces were lit from below because their faces pointed down.
+- A shell hole needs depth, a dark bottom and a light rim; a round stain is not one.
+- Put guns on a slope only after checking what they see from there; half of Omaha's strongpoints stood behind the crest and saw no beach.
+- Angles in different data lists may run in opposite directions; look at every wall beside the gun it protects.
+- When a battle names a unit whose model is still being built, its map cannot be opened; check in the browser that every battle starts.
+- Run long tests from a separate worktree; a merge in the main folder broke tests that were running.
+- Before giving a new event or page a name, search for every place that already handles that name; two clashes would have crashed the game.
+- After starting a queue of tests in the background, check after a minute that it really writes results.
 
 ## Additional Resources
 

@@ -962,6 +962,10 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before using an object as a yes/no check, make sure that it is really missing when the answer is no; `this.frost` always existed, so splashes at sea threw up brown earth.
 - Look at several of the same explosion side by side, on the ground and in the air; all flak bursts and two burning wrecks had the identical outline.
 - Before adding a new kind of file to the game, check that the programs players already have accept it in an update; 0.11.1 would have refused the whole update because of `.avif`.
+- Look at every effect on light ground (snow) as well; straight edges, holes and grey balls in smoke showed there first.
+- Do not start a picture run between two edits of the same file, and give a test scene one complete set of files; new pictures with old motion data smeared the earth of every shell.
+- When many small parts break at the same moment (cells of ice), draw one effect for the whole place; one small splash for each cell looked like a row of plants.
+- Before calling an effect as good as the rival's, put both side by side at the closest zoom; from farther away the weaknesses did not show.
 
 ## Additional Resources
 

@@ -867,6 +867,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before believing a balance test, check the test itself: every pair must play both sides and every battle needs its own random draw; strong nations always placed in the south looked like a strong side.
 - Record what the packed program really asks of the network before a release; Chromium was fetching a spelling dictionary from Google although spell checking was off for the window.
 - Check order-button labels and key names in every language at normal window width; the German word for a key covered the symbol.
+- A map is not done when its ground and houses are right: dress every battlefield (shell holes, wrecks, rubble, stones, scrub, and the things the place is known for) and look at it from camera height 60 to 120 before showing a picture; the user called the historic maps bare.
+- When writing a list of famous events for a product, check it against the best known ones first; Pearl Harbor was missing from the historic battles until the user asked.
 
 ## Additional Resources
 

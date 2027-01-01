@@ -925,6 +925,11 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - In a wide picture with text, keep the text on a side of its own and check that the crop still shows the subject.
 - When a limit is stated in a menu ("5 to 15 minutes"), compare it with the data; the longest battle lasted twenty.
 - A text built from a number and words needs `{}` in its translation key.
+- Check every aircraft, tank and ship in a historic battle against its date, including paint and fittings (skirts, colours), and read the full list of units of all battles at once; Mustangs of 1944 stood on the carriers at Midway and a Panzer IV had its skirts months too early.
+- Look at when the first ship sinks in every sea battle; the Hiryū, the last carrier at Midway, was gone after six seconds because a submarine started beside her.
+- A sea battle's islands need their real mountains and forest too.
+- A picture tool that skips time without drawing leaves things at their old places; draw a few frames before judging.
+- When an old model loses a part that covered it, look at the whole model again; without its skirts the StuG III was a few plain blocks.
 
 ## Additional Resources
 

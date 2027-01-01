@@ -945,6 +945,15 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before a release, count the files against the limits of the place they go to; the game page allows 512 and the new version had 562.
 - When a test reads the page after a reload, mark the old page and wait for the mark to go; the test read the old page in its last moment and looked like a broken update.
 - After changing a light or exposure setting, measure the brightness of the picture before and after; old copies of the settings had piled up and the change did nothing.
+- Start a test window on someone's computer only after telling them it will fill their screen, and so that no message box waits for them.
+- Simulate smoke finely enough for a close camera, and give every simulated blast enough room that nothing is cut off at the edge of its picture.
+- Compare effects with the rival's own screenshots at the same zoom before calling them good; ours were softer and the user saw it.
+- After "save as" in an editor, check which map is open before adding anything to it.
+- Judge speed and plants in the real game window, not only in editor pictures, and measure from the lowest level up; after the highest level the lower ones stayed slow.
+- Measure graphics memory only after a picture has been drawn.
+- Let the camera come to rest before comparing two pictures in a test.
+- A compiled function that is cached must not use a global value that changes between runs.
+- Rising smoke in a closed simulation box pushes air back down beside it and swells into a balloon; let air rise through the box.
 
 ## Additional Resources
 

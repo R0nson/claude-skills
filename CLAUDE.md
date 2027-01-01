@@ -919,6 +919,12 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Look for loose objects of the map inside works; sandbags ran through two gun pits.
 - A check that finds nothing must first be shown to find a known case.
 - After a code change, restart the test page before judging its pictures.
+- Click every entry of a list in a menu and compare the heading with what was clicked; four of seventeen historic battles could not be selected, and the rules tests had all passed.
+- Before judging a re-rendered picture, compare its file time with the time of the code change; a picture from before the fix nearly counted as proof against it.
+- Lay trails (smoke, fire) by distance travelled, not once per frame, and look at them at fifteen pictures a second; a hit aircraft drew a string of beads.
+- In a wide picture with text, keep the text on a side of its own and check that the crop still shows the subject.
+- When a limit is stated in a menu ("5 to 15 minutes"), compare it with the data; the longest battle lasted twenty.
+- A text built from a number and words needs `{}` in its translation key.
 
 ## Additional Resources
 

@@ -936,6 +936,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Look at the people in and on vehicles as closely as at the vehicles; tank commanders had been wearing infantry packs and steel helmets, and truck drivers' helmets stood out through the roof. A test now measures every seated head against the roof above it.
 - After baking a new figure, look at it in the game from the front, the side and the back; a padded ring whose faces pointed inwards was invisible and left a hole in the helmet.
 - Before removing unused names by script, run the model test on the result; names used after `...` were taken for unused.
+- Before telling the user what another tool cannot do, read its newest release notes; "Unreal has no browser export" was true of older versions, but 5.9 had added one three weeks before.
 
 ## Additional Resources
 

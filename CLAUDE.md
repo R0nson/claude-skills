@@ -879,6 +879,22 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Run long tests from a separate worktree; a merge in the main folder broke tests that were running.
 - Before giving a new event or page a name, search for every place that already handles that name; two clashes would have crashed the game.
 - After starting a queue of tests in the background, check after a minute that it really writes results.
+- After merging helper branches, run a syntax check over every module as well; two branches exported the same names and only the browser noticed.
+- Rerun a battle's balance with everything merged before changing its waves; a reserve was added at Omaha on old numbers.
+- Look at ground details (foxholes, ruts, road centres) in snow too; they turned into white rings and squares.
+- When a data option is added (slow, tough …), search for the place that reads it and measure its effect.
+- Check that every place a battle asks units to reach can be reached (depth of water, land, slope).
+- After new ship models change the turret places, replay every sea battle.
+- Look at the ground round houses in every climate; desert huts stood on green lawns.
+- After adding real defences to a battle, replay it at once and check with a damage list that supporting ships and guns are in range; Omaha's destroyers never fired.
+- Look at a historic battle's first view: the player's own troops must be in it, and it must be light enough to see them.
+- Measure a ditch or wall after building it; Kursk's anti-tank ditch was a shallow dip that tanks could cross.
+- Check the real size of a landmark (runway, bridge) against the map; Henderson Field was drawn as a six-metre track.
+- Before starting another browser, check the free memory; the system stopped one in the middle of its pictures.
+- After changing ground or road shader code, open a map on both low and high graphics; on high the ground was missing wherever a road was paved.
+- Before photographing a vehicle that is in no roster, load its model file; the studio showed a jeep in place of a T-34.
+- A question the screen asks the rules must leave no trace in them; a stored answer would let two players drift apart.
+- Do not lay a line of works (gun pit, barricade) where a building has stood in the same test; the rules refuse it silently and the picture stays empty.
 
 ## Additional Resources
 

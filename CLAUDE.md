@@ -859,6 +859,11 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - When a row of tabs or buttons gets one more entry, look at it again in every language and at phone width; the fifth tab cut off German, Spanish and Russian words.
 - Look at a new building right after it goes up, not only at its rules; the decoy building stood in flames because its walls grew and its health did not.
 - Before writing a new file, check that no file of that name exists; the division dialog overwrote the file with half of all unit data.
+- Run that check as a command of its own and read its answer before writing, or let the write fail if the file exists; check and write in one command overwrote a model file that was in the list.
+- Before mixing a method into a class, check also that no property (`this.name =`) has that name, and run the names test before starting a browser; two clashes stopped every normal battle.
+- Write a historic battle's positions only from a sourced fact sheet; the first Denmark Strait layout from memory had the ships in the wrong order.
+- Named historic ships need their own class and model; Hood was shown as a King George V-class ship and Prinz Eugen as a Leipzig.
+- When a rule adds a danger to the map, check every unit that is sent to that place on purpose; recovery vehicles drove into burning wrecks.
 - Before believing a balance test, check the test itself: every pair must play both sides and every battle needs its own random draw; strong nations always placed in the south looked like a strong side.
 - Record what the packed program really asks of the network before a release; Chromium was fetching a spelling dictionary from Google although spell checking was off for the window.
 - Check order-button labels and key names in every language at normal window width; the German word for a key covered the symbol.

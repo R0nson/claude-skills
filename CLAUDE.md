@@ -909,6 +909,16 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Check which trees really grew on a historic battlefield, also on the horizon outside the map; Bir Hakeim had palm trees, and it was bare desert.
 - A test that waits for a text must also check that the text is in sight; the ranked-match test read the words of a hidden box from the match before.
 - Never wait for a program by a name that stands in the waiting command itself; it waits for ever.
+- In a fleet battle, measure the distance between the hulls over the whole battle, on every map with ships; large ships had been sailing through each other for minutes.
+- After a change to how units move, replay the balance of every battle that uses them; the new ship handling turned three even sea battles into one-sided ones.
+- When a balance figure does not react to a large change, look at what each side actually does; the fighters were circling over an empty base instead of the carriers.
+- Two features must not share a style name; the ranked result was styled by another feature's tile.
+- Click every switch on a map that has every kind of thing in it.
+- Check how a weapon really worked before giving it fire and smoke; the PIAT has no backblast.
+- Take a picture of guns at the moment of firing, not some seconds later; only the black smoke was left.
+- Look for loose objects of the map inside works; sandbags ran through two gun pits.
+- A check that finds nothing must first be shown to find a known case.
+- After a code change, restart the test page before judging its pictures.
 
 ## Additional Resources
 

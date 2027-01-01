@@ -930,6 +930,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - A sea battle's islands need their real mountains and forest too.
 - A picture tool that skips time without drawing leaves things at their old places; draw a few frames before judging.
 - When an old model loses a part that covered it, look at the whole model again; without its skirts the StuG III was a few plain blocks.
+- Look at the sky and the horizon in pictures taken from a height; a strip of the farthest land without haze hung in the sky behind every aircraft.
+- Before calling something in a test picture a fault, take the same scene with time running normally; a picture tool that skips time piled seventeen seconds of gunfire into one frame.
 
 ## Additional Resources
 

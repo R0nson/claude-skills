@@ -932,6 +932,7 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - When an old model loses a part that covered it, look at the whole model again; without its skirts the StuG III was a few plain blocks.
 - Look at the sky and the horizon in pictures taken from a height; a strip of the farthest land without haze hung in the sky behind every aircraft.
 - Before calling something in a test picture a fault, take the same scene with time running normally; a picture tool that skips time piled seventeen seconds of gunfire into one frame.
+- Before letting several helpers download from one public site, read its robot policy and put all requests through one slow queue; Wikimedia refused eighteen programs asking at once.
 
 ## Additional Resources
 

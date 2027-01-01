@@ -966,6 +966,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Do not start a picture run between two edits of the same file, and give a test scene one complete set of files; new pictures with old motion data smeared the earth of every shell.
 - When many small parts break at the same moment (cells of ice), draw one effect for the whole place; one small splash for each cell looked like a row of plants.
 - Before calling an effect as good as the rival's, put both side by side at the closest zoom; from farther away the weaknesses did not show.
+- After storing pictures in a new kind of texture, draw one of them alone at ten times its size and check that it is smooth; the library ignored the filter settings and every film had been drawn with hard pixels.
+- When fire or smoke seems missing, check what is drawn in front of it; the snow thrown up by a blast hid the whole fireball of a tank.
+- Numbered parts of a test run from 1 to the last one; read its usage line before calling a part failed.
 
 ## Additional Resources
 

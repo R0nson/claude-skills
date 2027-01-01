@@ -937,6 +937,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - After baking a new figure, look at it in the game from the front, the side and the back; a padded ring whose faces pointed inwards was invisible and left a hole in the helmet.
 - Before removing unused names by script, run the model test on the result; names used after `...` were taken for unused.
 - Before telling the user what another tool cannot do, read its newest release notes; "Unreal has no browser export" was true of older versions, but 5.9 had added one three weeks before.
+- After removing old code by script, read the whole list of removed lines and run the model test for every nation, not only the ones that were touched; the Kübelwagen's model stood in a loop beside an old one and was gone.
+- Check the direction of a light with a pole and its shadow, not by a formula; the trial scene's sun stood on the wrong side in every preview.
 
 ## Additional Resources
 

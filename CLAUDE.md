@@ -959,6 +959,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Do not let the speed of a looping film depend on a value that changes (size, strength); multiplied by the time of the whole battle a tiny change makes it jump.
 - When a name clash gets past the names test, teach the test that way of writing first (`this.x ||=` was not seen), then rename.
 - Judge water by its drops: spray simulated as smoke came out as smooth petals; let millions of drops of different sizes fly.
+- Before using an object as a yes/no check, make sure that it is really missing when the answer is no; `this.frost` always existed, so splashes at sea threw up brown earth.
+- Look at several of the same explosion side by side, on the ground and in the air; all flak bursts and two burning wrecks had the identical outline.
+- Before adding a new kind of file to the game, check that the programs players already have accept it in an update; 0.11.1 would have refused the whole update because of `.avif`.
 
 ## Additional Resources
 

@@ -895,6 +895,15 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Before photographing a vehicle that is in no roster, load its model file; the studio showed a jeep in place of a T-34.
 - A question the screen asks the rules must leave no trace in them; a stored answer would let two players drift apart.
 - Do not lay a line of works (gun pit, barricade) where a building has stood in the same test; the rules refuse it silently and the picture stays empty.
+- Look at single trees from far away too; without their trunks they became floating crowns by the shore.
+- Scatter plants only on land, never "anywhere", on a map with a beach.
+- After rebuilding a scene many times, count the pictures in graphics memory; old ones must be freed.
+- Before putting a timeout down to a busy machine, read the browser's error log.
+- When a picture that fills its box is used in a new list, look at that list on the screen; the picture of an open historic game covered the whole page and nothing could be clicked.
+- After adding menu entries, look at the title screen again at normal size and on a phone.
+- When photographing a crewed gun, load the nation of its crew; the gun stood alone.
+- Give a new key shortcut only after a test that no other action uses the key; the abilities and the film camera were both on F6, and a test now compares them all.
+- Look at every battle screen at phone sizes with its longest texts; the goal line lay under the map and the buttons covered the score.
 
 ## Additional Resources
 

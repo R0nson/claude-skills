@@ -933,6 +933,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Look at the sky and the horizon in pictures taken from a height; a strip of the farthest land without haze hung in the sky behind every aircraft.
 - Before calling something in a test picture a fault, take the same scene with time running normally; a picture tool that skips time piled seventeen seconds of gunfire into one frame.
 - Before letting several helpers download from one public site, read its robot policy and put all requests through one slow queue; Wikimedia refused eighteen programs asking at once.
+- Look at the people in and on vehicles as closely as at the vehicles; tank commanders had been wearing infantry packs and steel helmets, and truck drivers' helmets stood out through the roof. A test now measures every seated head against the roof above it.
+- After baking a new figure, look at it in the game from the front, the side and the back; a padded ring whose faces pointed inwards was invisible and left a hole in the helmet.
+- Before removing unused names by script, run the model test on the result; names used after `...` were taken for unused.
 
 ## Additional Resources
 

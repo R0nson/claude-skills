@@ -904,6 +904,11 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - When photographing a crewed gun, load the nation of its crew; the gun stood alone.
 - Give a new key shortcut only after a test that no other action uses the key; the abilities and the film camera were both on F6, and a test now compares them all.
 - Look at every battle screen at phone sizes with its longest texts; the goal line lay under the map and the buttons covered the score.
+- Draw small bright points (stars) in the shader at screen sharpness, never into a stored picture; look at the night sky at full size. They had become big white squares.
+- Look at each light effect at night as well as by day; rifle shots were round white balls at night because the effect was only judged in daylight.
+- Check which trees really grew on a historic battlefield, also on the horizon outside the map; Bir Hakeim had palm trees, and it was bare desert.
+- A test that waits for a text must also check that the text is in sight; the ranked-match test read the words of a hidden box from the match before.
+- Never wait for a program by a name that stands in the waiting command itself; it waits for ever.
 
 ## Additional Resources
 

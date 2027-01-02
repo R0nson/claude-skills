@@ -977,6 +977,20 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Check that an option of a test (rain, night) really took effect before judging its picture; wrong option names had made every rain test dry.
 - Before photographing a shot, aim the turret first and place the flash at the real muzzle; a flash inside the tank looked like a fault of the effect.
 - Look at the smallest effects (bullet strikes, exhaust) in wet and dark scenes too; fixed pale colours became white balls in the rain.
+- Before the first run of a big engine on the user's computer, check what it reports home by itself and switch that off; Unreal had sent crash reports to Epic unasked.
+- A test must print the map it really played; two "different" maps had both been the same one.
+- When a fault shows once in hundreds of runs, build a tiny stand-in for the slow part and try thousands; a player coming back into a battle could see a different fight, and the slow test met it only once.
+- When a new version changes the rules of the battle, raise the connection number too; otherwise old and new players meet and their battles come apart.
+- When ships' guns are rebalanced for sea battles, measure their fire on land as well; the new cruisers' shore fire had become too weak.
+- Test a rule of chance over many draws, not one.
+- Start at most three browsers at once on this machine; the fourth makes pages crash.
+- Before a long test run, check the free space on the disk; two runs died because it was full.
+- A full-screen effect or option must be seen to change the picture once before it counts as working; an effect with weight 0 did nothing.
+- When an ordinary class gets a recognisable model, check every dated historic battle that uses it against its year of service.
+- Animated copies in Unreal need last picture's place and pose as well, or they smear and go dark.
+- Loose thin pieces in a symbol (masts) shrink the whole drawing; join or remove them.
+- Clear the waves and the old smoke between two card photographs, not only the units.
+- After a search-and-replace by script, count the matches before starting the long run that depends on it.
 
 ## Additional Resources
 

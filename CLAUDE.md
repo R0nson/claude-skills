@@ -969,6 +969,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - After storing pictures in a new kind of texture, draw one of them alone at ten times its size and check that it is smooth; the library ignored the filter settings and every film had been drawn with hard pixels.
 - When fire or smoke seems missing, check what is drawn in front of it; the snow thrown up by a blast hid the whole fireball of a tank.
 - Numbered parts of a test run from 1 to the last one; read its usage line before calling a part failed.
+- Do not edit a shell script while a run of it is going; bash reads on in the changed file and repeats or skips a job.
+- Look at small flying bits (clods, debris) at three times their size; they were flat discs and plain cubes.
+- Try a new kind of file on every place it will go to (page host, update, programs) before the release; the page host refused pictures under the name `.bin`.
 
 ## Additional Resources
 

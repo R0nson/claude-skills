@@ -972,6 +972,11 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Do not edit a shell script while a run of it is going; bash reads on in the changed file and repeats or skips a job.
 - Look at small flying bits (clods, debris) at three times their size; they were flat discs and plain cubes.
 - Try a new kind of file on every place it will go to (page host, update, programs) before the release; the page host refused pictures under the name `.bin`.
+- A picture tool that joins pictures must fail visibly when one is missing, never leave the old sheet in place.
+- In three.js a clear colour with alpha 0 is stored as black; maps that start from a grey middle value need alpha 1.
+- Check that an option of a test (rain, night) really took effect before judging its picture; wrong option names had made every rain test dry.
+- Before photographing a shot, aim the turret first and place the flash at the real muzzle; a flash inside the tank looked like a fault of the effect.
+- Look at the smallest effects (bullet strikes, exhaust) in wet and dark scenes too; fixed pale colours became white balls in the rain.
 
 ## Additional Resources
 

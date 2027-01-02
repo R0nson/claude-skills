@@ -994,6 +994,8 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - After removing an entry from a shared list, search every file that reads it and start the page once; the custom graphics menu broke on a removed switch.
 - When a speed test changes settings, check that the next run starts with the normal ones again; the program had kept the lowest settings and the next measurement was worthless.
 - When two test runs are said to cover two maps, read the map's name from each result before reporting both; the second one had been the first map again.
+- Before adding a member to a C++ class that cannot be compiled here, run the header check for the same name twice; two members called Clouds would have stopped the compile on the user's PC.
+- When a drawing method is changed for some kinds of shapes, give these shapes new keys, or the finished files of the old method are used again.
 
 ## Additional Resources
 

@@ -991,6 +991,9 @@ When I correct you, or you catch yourself making a mistake: before continuing ad
 - Loose thin pieces in a symbol (masts) shrink the whole drawing; join or remove them.
 - Clear the waves and the old smoke between two card photographs, not only the units.
 - After a search-and-replace by script, count the matches before starting the long run that depends on it.
+- After removing an entry from a shared list, search every file that reads it and start the page once; the custom graphics menu broke on a removed switch.
+- When a speed test changes settings, check that the next run starts with the normal ones again; the program had kept the lowest settings and the next measurement was worthless.
+- When two test runs are said to cover two maps, read the map's name from each result before reporting both; the second one had been the first map again.
 
 ## Additional Resources
 
